@@ -699,7 +699,11 @@ Sideboard:
     <canvas id="scanCanvas"></canvas>
     <div class="scan-guide">
       <div class="scan-frame">
-        <div class="scan-name-band"><span class="scan-name-label">align card name here</span></div>
+        <div class="scan-name-band"><span class="scan-name-label">card name — align here</span></div>
+        <!-- Collector number band at bottom-left -->
+        <div style="position:absolute;bottom:6%;left:4%;width:48%;height:7%;border:1.5px dashed rgba(45,212,191,.5);border-radius:4px;display:flex;align-items:center;justify-content:center;">
+          <span style="font-size:.55rem;color:rgba(45,212,191,.8);text-transform:uppercase;letter-spacing:.06em;">collector no.</span>
+        </div>
       </div>
     </div>
     <div class="scan-count" id="scanSessionCount" style="display:none"></div>
@@ -715,14 +719,17 @@ Sideboard:
       </div>
       <button class="scan-result-add" id="scanResultAdd" onclick="confirmScanAdd()">+ Add</button>
     </div>
-    <div class="scan-status" id="scanStatus">Point camera at a Magic card</div>
+    <div class="scan-status" id="scanStatus">Hold card in frame — tap Capture</div>
     <div class="scan-btns">
       <button class="scan-btn scan-btn-capture" id="scanCaptureBtn" onclick="captureFrame()">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3.5"/><path d="M1 5V4a2 2 0 012-2h1.5M13.5 2H15a2 2 0 012 2v1M1 11v1a2 2 0 002 2h1.5M13.5 16H15a2 2 0 002-2v-1" transform="scale(0.9) translate(0.8,0.8)"/></svg>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M1 5V3.5A1.5 1.5 0 012.5 2H4M12 2h1.5A1.5 1.5 0 0115 3.5V5M15 11v1.5A1.5 1.5 0 0113.5 14H12M4 14H2.5A1.5 1.5 0 011 12.5V11"/></svg>
         Capture
       </button>
+      <button class="scan-btn scan-btn-photo" id="autoScanBtn" onclick="toggleAutoScan()">
+        ▶ Auto
+      </button>
       <label class="scan-btn scan-btn-photo" style="cursor:pointer;">
-        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="12" height="9" rx="1"/><circle cx="7" cy="7.5" r="2.5"/><path d="M5 3V2.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5V3"/></svg>
+        <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="12" height="9" rx="1"/><circle cx="7" cy="7.5" r="2.5"/><path d="M5 3V2.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5V3"/></svg>
         Photo
         <input type="file" accept="image/*" capture="environment" id="photoCapture" onchange="handlePhotoCapture(event)">
       </label>
@@ -1427,234 +1434,307 @@ function renderNews(){
 }
 
 // ══════════════════════════════════════════════════════
-// CARD SCANNER
+// CARD SCANNER — 100% free, no API costs
+//
+// Strategy: OCR the collector number printed at the
+// bottom-left of every MTG card (e.g. "MH3 · R · 042").
+// This is language-independent, uniquely identifies the
+// exact printing, and maps directly to Scryfall's
+// /cards/:set/:number endpoint.
+//
+// Fallback: if collector number fails, try card title
+// OCR from the top strip using multiple preprocessing
+// passes (normal, inverted, high-contrast).
+//
+// Engine: Tesseract.js (WASM, runs entirely in browser,
+// completely free, no rate limits).
 // ══════════════════════════════════════════════════════
+
 const scanner = {
   stream: null,
   scanning: false,
+  worker: null,
+  workerReady: false,
+  workerLoading: false,
   sessionAdded: 0,
   lastResult: null,
-  tesseractReady: false,
-  worker: null,
-  autoScanInterval: null,
+  autoInterval: null,
+  autoEnabled: false,
 };
 
-// Load Tesseract lazily
-function loadTesseract(){
-  return new Promise((resolve,reject)=>{
-    if(window.Tesseract){resolve();return;}
-    const s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-    s.onload=()=>resolve();
-    s.onerror=()=>reject(new Error('Tesseract load failed'));
-    document.head.appendChild(s);
-  });
+// ── Tesseract lazy init ────────────────────────────
+async function ensureWorker(){
+  if(scanner.workerReady) return true;
+  if(scanner.workerLoading) {
+    // wait for it
+    for(let i=0;i<40;i++){ await sleep(250); if(scanner.workerReady) return true; }
+    return false;
+  }
+  scanner.workerLoading=true;
+  setScanStatus('Loading OCR engine (one-time ~2 MB)…','scanning');
+  try{
+    if(!window.Tesseract){
+      await new Promise((res,rej)=>{
+        const s=document.createElement('script');
+        s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload=res; s.onerror=rej;
+        document.head.appendChild(s);
+      });
+    }
+    scanner.worker=await Tesseract.createWorker('eng',1,{
+      workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
+      corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js',
+    });
+    // Tune for small alphanumeric text (collector numbers + card names)
+    await scanner.worker.setParameters({
+      tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/\',. -',
+      preserve_interword_spaces:'0',
+      tessedit_pageseg_mode:'7',   // single line
+    });
+    scanner.workerReady=true;
+    scanner.workerLoading=false;
+    setScanStatus('OCR ready — tap Capture or use Auto','');
+    return true;
+  }catch(e){
+    scanner.workerLoading=false;
+    setScanStatus('OCR engine failed to load — check connection','err');
+    return false;
+  }
 }
 
+// ── Camera / UI ───────────────────────────────────
 async function openScanner(){
-  const overlay=document.getElementById('scanOverlay');
-  overlay.classList.add('open');
+  document.getElementById('scanOverlay').classList.add('open');
   document.body.style.overflow='hidden';
   scanner.sessionAdded=0;
-  setScanStatus('Starting camera…','');
   clearScanResult();
+  setScanStatus('Starting camera…','');
 
-  // Try to init Tesseract in background
-  loadTesseract().then(async()=>{
-    if(!scanner.worker){
-      try{
-        scanner.worker=await Tesseract.createWorker('eng');
-        scanner.tesseractReady=true;
-      }catch(e){ scanner.tesseractReady=false; }
-    }
-  }).catch(()=>{scanner.tesseractReady=false;});
-
-  // Start camera
   try{
-    const constraints={
-      video:{
-        facingMode:{ideal:'environment'},
-        width:{ideal:1280},
-        height:{ideal:720},
-      }
-    };
-    scanner.stream=await navigator.mediaDevices.getUserMedia(constraints);
+    scanner.stream=await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} }
+    });
     const video=document.getElementById('scanVideo');
     video.srcObject=scanner.stream;
     await video.play();
-    setScanStatus('Camera ready — tap Capture to scan a card','');
-    startAutoScan();
+    setScanStatus('Camera ready','');
+    // Start loading Tesseract in background
+    ensureWorker();
   }catch(err){
-    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError'){
-      setScanStatus('Camera permission denied — use the Photo button instead','err');
-    } else if(err.name==='NotFoundError'){
-      setScanStatus('No camera found — use the Photo button to upload an image','err');
-    } else {
-      setScanStatus('Camera unavailable — use the Photo button instead','err');
-    }
-    // Hide capture btn, keep photo btn
+    const denied=err.name==='NotAllowedError'||err.name==='PermissionDeniedError';
+    setScanStatus(denied?'Camera denied — use Photo button':'No camera — use Photo button','err');
     document.getElementById('scanCaptureBtn').style.display='none';
+    ensureWorker();
   }
 }
 
 function closeScanner(){
   stopAutoScan();
-  if(scanner.stream){
-    scanner.stream.getTracks().forEach(t=>t.stop());
-    scanner.stream=null;
-  }
+  if(scanner.stream){ scanner.stream.getTracks().forEach(t=>t.stop()); scanner.stream=null; }
   document.getElementById('scanVideo').srcObject=null;
   document.getElementById('scanOverlay').classList.remove('open');
   document.body.style.overflow='';
   document.getElementById('scanCaptureBtn').style.display='';
   clearScanResult();
-  if(scanner.sessionAdded>0){
-    toast(`Scanned ${scanner.sessionAdded} card${scanner.sessionAdded!==1?'s':''} added to collection`);
-    renderColl();
+  if(scanner.sessionAdded>0){ toast(`Added ${scanner.sessionAdded} card${scanner.sessionAdded!==1?'s':''} to collection`); renderColl(); }
+}
+
+function toggleAutoScan(){
+  scanner.autoEnabled=!scanner.autoEnabled;
+  const btn=document.getElementById('autoScanBtn');
+  if(scanner.autoEnabled){
+    btn.textContent='⏹ Stop';
+    btn.style.background='rgba(239,68,68,.25)';
+    setScanStatus('Auto-scan on — present card and hold still','scanning');
+    startAutoScan();
+  } else {
+    btn.textContent='▶ Auto';
+    btn.style.background='';
+    stopAutoScan();
+    setScanStatus('Auto-scan off','');
   }
 }
+function startAutoScan(){ stopAutoScan(); scanner.autoInterval=setInterval(()=>{ if(!scanner.scanning) captureFrame(); },2800); }
+function stopAutoScan(){ if(scanner.autoInterval){ clearInterval(scanner.autoInterval); scanner.autoInterval=null; } }
 
-function startAutoScan(){
-  stopAutoScan();
-  // Auto-scan every 2.5s if tesseract is ready
-  scanner.autoScanInterval=setInterval(()=>{
-    if(scanner.tesseractReady&&!scanner.scanning&&scanner.stream){
-      captureFrame(true); // silent auto mode
-    }
-  },2500);
-}
-
-function stopAutoScan(){
-  if(scanner.autoScanInterval){clearInterval(scanner.autoScanInterval);scanner.autoScanInterval=null;}
-}
-
-async function captureFrame(silent=false){
+async function captureFrame(){
   if(scanner.scanning) return;
   const video=document.getElementById('scanVideo');
   const canvas=document.getElementById('scanCanvas');
-  if(!video.videoWidth) return;
-
-  canvas.width=video.videoWidth;
-  canvas.height=video.videoHeight;
-  const ctx=canvas.getContext('2d');
-  ctx.drawImage(video,0,0);
-
-  await processCardImage(canvas, silent);
+  if(!video.videoWidth){ setScanStatus('Camera not ready','err'); return; }
+  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0);
+  await processCardImage(canvas);
 }
 
 async function handlePhotoCapture(e){
   const file=e.target.files[0]; if(!file) return;
-  setScanStatus('Reading image…','scanning');
   clearScanResult();
-
   const img=new Image();
   img.onload=async()=>{
-    const canvas=document.getElementById('scanCanvas');
-    canvas.width=img.naturalWidth;
-    canvas.height=img.naturalHeight;
-    canvas.getContext('2d').drawImage(img,0,0);
-    await processCardImage(canvas, false);
+    const c=document.getElementById('scanCanvas');
+    c.width=img.naturalWidth; c.height=img.naturalHeight;
+    c.getContext('2d').drawImage(img,0,0);
+    URL.revokeObjectURL(img.src);
+    await processCardImage(c);
   };
   img.src=URL.createObjectURL(file);
-  e.target.value=''; // allow same file again
+  e.target.value='';
 }
 
-async function processCardImage(canvas, silent){
+// ── Core recognition ──────────────────────────────
+async function processCardImage(canvas){
   scanner.scanning=true;
-  if(!silent) setScanStatus('Recognising card name…','scanning');
 
-  // Crop the top ~13% of the card (title band) from the centre 70% of width
-  // The guide frame occupies ~78% of viewport width; we work on full canvas but crop similarly
-  const cw=canvas.width, ch=canvas.height;
-  // If the frame is centred in a 78%-wide box, figure out the card region
-  // We'll crop a wide horizontal strip from the top third to catch the name
-  const cropX=Math.floor(cw*0.05);
-  const cropY=Math.floor(ch*0.05);
-  const cropW=Math.floor(cw*0.90);
-  const cropH=Math.floor(ch*0.20); // top 20% of image
+  const ready=await ensureWorker();
+  if(!ready){ scanner.scanning=false; return; }
 
-  const cropCanvas=document.createElement('canvas');
-  cropCanvas.width=cropW; cropCanvas.height=cropH;
-  const cropCtx=cropCanvas.getContext('2d');
+  setScanStatus('Reading card…','scanning');
 
-  // Pre-process: high contrast greyscale for better OCR
-  cropCtx.filter='grayscale(1) contrast(2) brightness(1.1)';
-  cropCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+  const W=canvas.width, H=canvas.height;
 
-  let cardName=null;
+  // ── PASS 1: Collector number (bottom-left ~15% × 8% strip) ──
+  // The collector number line "SET · R · NNN" sits in the
+  // bottom-left corner, white/light text on black border strip.
+  const cnCanvas=cropRegion(canvas, 0.01, 0.88, 0.55, 0.07);
+  const collNum=await ocrStrip(cnCanvas, ['normal','invert','contrast']);
+  const parsed=parseCollectorNumber(collNum);
 
-  if(scanner.tesseractReady && scanner.worker){
-    try{
-      const {data}=await scanner.worker.recognize(cropCanvas);
-      const raw=data.text||'';
-      cardName=extractCardName(raw);
-    }catch(e){ cardName=null; }
+  if(parsed){
+    setScanStatus(`Collector: ${parsed.set} #${parsed.num} — looking up…`,'scanning');
+    const card=await sfByCollector(parsed.set, parsed.num);
+    if(card){ scanner.scanning=false; return showScanResult(card,'collector number'); }
   }
 
-  if(cardName){
-    if(!silent) setScanStatus(`Searching: "${cardName}"…`,'scanning');
-    await lookupAndShow(cardName, silent);
-  } else {
-    if(!silent) setScanStatus('No card name detected — try again or adjust angle','err');
+  // ── PASS 2: Card name (top strip, ~10% height) ──
+  setScanStatus('Trying card name OCR…','scanning');
+  const nameCanvas=cropRegion(canvas, 0.05, 0.03, 0.72, 0.10);
+  const nameText=await ocrStrip(nameCanvas, ['contrast','normal','invert','sharpen']);
+  const cleanName=extractName(nameText);
+
+  if(cleanName){
+    setScanStatus(`Name: "${cleanName}" — searching…`,'scanning');
+    const card=await sfNamed(cleanName);
+    if(card){ scanner.scanning=false; return showScanResult(card,'card name'); }
+    // Try broader search
+    const results=await sfSearch(cleanName);
+    if(results[0]){ scanner.scanning=false; return showScanResult(results[0],'card name (fuzzy)'); }
   }
+
+  setScanStatus('Not recognised — try better light, less glare, or closer','err');
   scanner.scanning=false;
 }
 
-function extractCardName(ocrText){
-  // Split into lines, take first meaningful line that looks like a card name
-  const lines=ocrText.split('\n').map(l=>l.trim()).filter(l=>l.length>2&&l.length<50);
-  for(const line of lines){
-    // Filter out garbage lines: must start with a capital letter, mostly alphanumeric
-    if(/^[A-Z][a-zA-Z',\- ]{2,40}$/.test(line)){
-      // Skip obvious non-names
-      if(/^\d+$/.test(line)||/^(www|http)/i.test(line)) continue;
-      // Extra cleanup
-      return line.replace(/[^a-zA-Z0-9',\- ]/g,'').trim();
-    }
+// ── Image preprocessing helpers ───────────────────
+
+function cropRegion(src, x, y, w, h){
+  // x,y,w,h as fractions of source dimensions
+  const sx=Math.floor(src.width*x), sy=Math.floor(src.height*y);
+  const sw=Math.floor(src.width*w), sh=Math.floor(src.height*h);
+  // Scale up 3× for better OCR accuracy on small text
+  const scale=3;
+  const out=document.createElement('canvas');
+  out.width=sw*scale; out.height=sh*scale;
+  out.getContext('2d').drawImage(src, sx,sy,sw,sh, 0,0,sw*scale,sh*scale);
+  return out;
+}
+
+async function ocrStrip(canvas, passes){
+  // Try multiple preprocessing strategies, return first non-empty result
+  for(const pass of passes){
+    const processed=applyPreprocess(canvas, pass);
+    try{
+      const {data}=await scanner.worker.recognize(processed);
+      const text=(data.text||'').trim();
+      if(text.length>1) return text;
+    }catch{}
   }
-  // Fallback: return the longest clean-looking line
-  const clean=lines.filter(l=>/[a-zA-Z]{3,}/.test(l));
-  if(clean.length) return clean.sort((a,b)=>b.length-a.length)[0].replace(/[^a-zA-Z0-9',\- ]/g,'').trim();
+  return '';
+}
+
+function applyPreprocess(src, mode){
+  const out=document.createElement('canvas');
+  out.width=src.width; out.height=src.height;
+  const ctx=out.getContext('2d');
+  if(mode==='normal'){
+    ctx.drawImage(src,0,0);
+  } else if(mode==='invert'){
+    ctx.filter='grayscale(1) invert(1) contrast(1.8)';
+    ctx.drawImage(src,0,0);
+  } else if(mode==='contrast'){
+    ctx.filter='grayscale(1) contrast(3) brightness(1.2)';
+    ctx.drawImage(src,0,0);
+  } else if(mode==='sharpen'){
+    // Draw then apply sharpen via manual convolution isn't practical in 2d ctx
+    // Use high-contrast instead
+    ctx.filter='grayscale(1) contrast(2.5) brightness(0.9) saturate(0)';
+    ctx.drawImage(src,0,0);
+  } else {
+    ctx.drawImage(src,0,0);
+  }
+  return out;
+}
+
+// ── Collector number parsing ───────────────────────
+// Formats seen: "MH3 · R · 042", "MH3 R 042", "MH3/042",
+// "042/287", "MH3-042", also with ★ for special rarity
+function parseCollectorNumber(text){
+  if(!text) return null;
+  const t=text.replace(/[·•★☆\*]/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
+
+  // Pattern: SET_CODE RARITY NUMBER  e.g. "MH3 R 042"
+  let m=t.match(/\b([A-Z0-9]{2,5})\s+[CURMS]\s+(\d{1,4}[A-Z]?)\b/);
+  if(m) return {set:m[1].toLowerCase(), num:m[2].replace(/^0+/,'')};
+
+  // Pattern: SET/NUM  e.g. "MH3/042"
+  m=t.match(/\b([A-Z0-9]{2,5})\/(\d{1,4})\b/);
+  if(m) return {set:m[1].toLowerCase(), num:m[2].replace(/^0+/,'')};
+
+  // Pattern: standalone NUM/TOTAL  e.g. "042/287" — need set from elsewhere, skip
   return null;
 }
 
-async function lookupAndShow(name, silent){
-  try{
-    const card=await sfNamed(name);
-    if(card){
-      storeCard(card);
-      scanner.lastResult=card;
-      showScanResult(card);
-      if(!silent) setScanStatus(`Found: ${card.name}`,'found');
-    } else {
-      // Try a broader search
-      const results=await sfSearch(name);
-      if(results&&results[0]){
-        storeCard(results[0]);
-        scanner.lastResult=results[0];
-        showScanResult(results[0]);
-        if(!silent) setScanStatus(`Best match: ${results[0].name}`,'found');
-      } else {
-        if(!silent) setScanStatus(`No match for "${name}" — try again`,'err');
-      }
-    }
-  }catch(e){
-    if(!silent) setScanStatus('Lookup failed — check connection','err');
+// ── Card name extraction ───────────────────────────
+function extractName(text){
+  if(!text) return null;
+  const lines=text.split('\n').map(l=>l.trim()).filter(l=>l.length>=3&&l.length<=50);
+  for(const line of lines){
+    // Must start uppercase, mostly letters/spaces/apostrophes/commas/hyphens
+    if(!/^[A-Z]/.test(line)) continue;
+    if(/\d{3,}/.test(line)) continue; // skip if it looks like a number string
+    const clean=line.replace(/[^a-zA-Z0-9 ',\-]/g,'').trim();
+    if(clean.length>=3) return clean;
   }
+  // fallback: longest clean token
+  const all=lines.map(l=>l.replace(/[^a-zA-Z0-9 ',\-]/g,'').trim()).filter(l=>l.length>=3);
+  return all.sort((a,b)=>b.length-a.length)[0]||null;
 }
 
-function showScanResult(card){
+// ── Scryfall by collector number ───────────────────
+async function sfByCollector(set, num){
+  try{
+    const r=await fetch(`https://api.scryfall.com/cards/${encodeURIComponent(set)}/${encodeURIComponent(num)}`);
+    if(!r.ok) return null;
+    const d=await r.json();
+    if(d.object==='card'){ storeCard(d); return d; }
+    return null;
+  }catch{ return null; }
+}
+
+// ── Result display ────────────────────────────────
+function showScanResult(card, method){
+  storeCard(card);
+  scanner.lastResult=card;
   const img=card.image_uris?.small||card.card_faces?.[0]?.image_uris?.small||'';
-  const price=card.prices?.usd?`$${(+card.prices.usd).toFixed(2)}`:card.prices?.eur?`€${(+card.prices.eur).toFixed(2)}`:'Price unavailable';
+  const price=card.prices?.usd?`$${(+card.prices.usd).toFixed(2)}`:card.prices?.eur?`€${(+card.prices.eur).toFixed(2)}`:'—';
   document.getElementById('scanResultImg').src=img;
   document.getElementById('scanResultName').textContent=card.name;
-  document.getElementById('scanResultSet').textContent=(card.set_name||'')+(card.collector_number?` #${card.collector_number}`:'');
+  document.getElementById('scanResultSet').textContent=`${card.set_name||''} #${card.collector_number||'?'}`;
   document.getElementById('scanResultPrice').textContent=price;
-  const res=document.getElementById('scanResult');
-  res.classList.add('show');
-  // Check if already in collection
+  document.getElementById('scanResult').classList.add('show');
   const qty=S.coll[card.id]?.qty||0;
   document.getElementById('scanResultAdd').textContent=qty?`+ Add (×${qty+1})`:'+ Add';
+  setScanStatus(`✓ Found via ${method}: ${card.name}`,'found');
 }
 
 function clearScanResult(){
@@ -1669,15 +1749,15 @@ function confirmScanAdd(){
   saveColl();
   scanner.sessionAdded++;
   const count=S.coll[card.id].qty;
-  setScanStatus(`✓ Added ${card.name} (×${count} in collection)`,'found');
+  setScanStatus(`✓ Added — ${card.name} ×${count} in collection`,'found');
   document.getElementById('scanResultAdd').textContent=`+ Add (×${count+1})`;
   const sc=document.getElementById('scanSessionCount');
   sc.textContent=`${scanner.sessionAdded} added this session`;
   sc.style.display='block';
-  // Pulse the add button
   const btn=document.getElementById('scanResultAdd');
   btn.style.background='var(--green)';
-  setTimeout(()=>{btn.style.background='';},600);
+  setTimeout(()=>{ btn.style.background=''; },700);
+  if(scanner.autoEnabled) setTimeout(clearScanResult, 1200);
 }
 
 function setScanStatus(msg,cls){
@@ -1685,6 +1765,8 @@ function setScanStatus(msg,cls){
   el.textContent=msg;
   el.className='scan-status'+(cls?' '+cls:'');
 }
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
 function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 let _toastT;
