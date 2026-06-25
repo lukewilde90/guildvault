@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guildvault — MTG Collection Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0c0c10;--surface:#15151e;--surface2:#1c1c28;--surface3:#232332;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--border3:rgba(255,255,255,0.22);
+  --text:#eae8f2;--text2:#9490aa;--text3:#5a5670;
+  --accent:#b78cf7;--accent2:#9b6ef3;--accent3:#7c4de8;
+  --gold:#f0a030;--red:#ef4444;--green:#22c55e;--blue:#60a5fa;--teal:#2dd4bf;
+  --mana-w:#fffde7;--mana-u:#1e40af;--mana-b:#1f2937;--mana-r:#b91c1c;--mana-g:#166534;
+  --radius:10px;--radius-lg:14px;--radius-xl:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* NAV */
+nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;height:54px;position:sticky;top:0;z-index:100;gap:0;}
+.logo{display:flex;align-items:center;gap:9px;font-size:1.15rem;font-weight:600;color:var(--accent);margin-right:2rem;letter-spacing:-0.02em;flex-shrink:0;}
+.logo-mark{width:26px;height:26px;flex-shrink:0;}
+.nav-tabs{display:flex;gap:1px;flex:1;overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none;}
+.tab{padding:0 14px;height:54px;display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:500;color:var(--text3);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;transition:all 0.15s;white-space:nowrap;font-family:inherit;}
+.tab:hover{color:var(--text2);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab svg{width:14px;height:14px;}
+.nav-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0;}
+.badge{background:var(--surface3);border:1px solid var(--border2);border-radius:20px;padding:3px 10px;font-size:0.72rem;color:var(--text2);}
+
+/* LAYOUT */
+main{padding:1.25rem 1.5rem;max-width:1400px;margin:0 auto;}
+.page{display:none;}.page.active{display:block;}
+
+/* BUTTONS */
+.btn{padding:8px 14px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:0.82rem;font-weight:500;cursor:pointer;transition:all 0.15s;font-family:inherit;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.btn:hover{background:var(--surface3);border-color:var(--border3);}
+.btn svg{width:14px;height:14px;flex-shrink:0;}
+.btn-primary{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+.btn-primary:hover{background:var(--accent3);border-color:var(--accent3);}
+.btn-danger{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:#fca5a5;}
+.btn-danger:hover{background:rgba(239,68,68,0.2);}
+.btn-sm{padding:5px 10px;font-size:0.76rem;}
+
+/* SEARCH */
+.search-row{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;}
+.search-box{flex:1;min-width:200px;position:relative;}
+.search-box input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:9px 14px 9px 38px;font-size:0.85rem;color:var(--text);outline:none;transition:border 0.15s;font-family:inherit;}
+.search-box input:focus{border-color:var(--accent2);}
+.search-box input::placeholder{color:var(--text3);}
+.si{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);width:15px;height:15px;pointer-events:none;}
+select{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:9px 12px;font-size:0.82rem;font-family:inherit;outline:none;cursor:pointer;}
+select:focus{border-color:var(--accent2);}
+
+/* PILLS */
+.pill-row{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;}
+.pill{padding:4px 11px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font-size:0.76rem;cursor:pointer;transition:all 0.15s;font-family:inherit;}
+.pill:hover,.pill.active{border-color:var(--accent2);color:var(--accent);background:var(--surface3);}
+
+/* CARD GRID */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:14px;}
+.card-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:transform 0.18s,border-color 0.18s,box-shadow 0.18s;position:relative;}
+.card-item:hover{border-color:var(--border2);transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,0.5);}
+.card-item:hover .card-actions{opacity:1;}
+.ci-img{width:100%;aspect-ratio:745/1040;background:var(--surface2);position:relative;overflow:hidden;}
+.ci-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.ci-img-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text3);}
+.ci-info{padding:9px 11px;}
+.ci-name{font-size:0.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;}
+.ci-set{font-size:0.68rem;color:var(--text3);margin-bottom:5px;}
+.ci-price{font-size:0.78rem;font-weight:600;color:var(--gold);}
+.ci-price.nil{color:var(--text3);}
+.qty-dot{position:absolute;top:7px;right:7px;background:var(--accent2);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;}
+.card-actions{position:absolute;bottom:0;left:0;right:0;background:rgba(12,12,16,0.92);padding:7px;display:flex;gap:5px;opacity:0;transition:opacity 0.15s;}
+.ca-btn{flex:1;padding:5px 4px;border-radius:6px;border:none;font-size:0.7rem;font-weight:600;cursor:pointer;transition:all 0.1s;font-family:inherit;}
+.ca-add{background:var(--accent2);color:#fff;}.ca-add:hover{background:var(--accent3);}
+.ca-sec{background:var(--surface3);color:var(--text2);}.ca-sec:hover{color:var(--text);}
+
+/* RARITY */
+.rar{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.rc{background:#9ca3af;}.ru{background:#60a5fa;}.rr{background:#f59e0b;}.rm{background:linear-gradient(135deg,#f59e0b,#ef4444);}.rs{background:var(--accent);}
+
+/* MANA */
+.mana{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;font-size:0.6rem;font-weight:700;flex-shrink:0;}
+.mana-W{background:var(--mana-w);color:#444;}
+.mana-U{background:var(--mana-u);color:#fff;}
+.mana-B{background:var(--mana-b);color:#d1d5db;border:1px solid #374151;}
+.mana-R{background:var(--mana-r);color:#fff;}
+.mana-G{background:var(--mana-g);color:#fff;}
+.mana-C,.mana-X,.mana-num{background:var(--surface3);color:var(--text2);border:1px solid var(--border2);}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.25rem;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;}
+.stat-lbl{font-size:0.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;}
+.stat-val{font-size:1.3rem;font-weight:600;}
+.gold{color:var(--gold);}.purple{color:var(--accent);}.teal{color:var(--teal);}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:200;display:none;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(3px);}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-xl);max-width:680px;width:100%;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;}
+.modal-hdr{padding:1.1rem 1.4rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;padding:4px;border-radius:6px;display:flex;}
+.modal-close:hover{color:var(--text);background:var(--surface3);}
+.modal-body{padding:1.4rem;display:flex;gap:1.4rem;}
+.modal-img{flex-shrink:0;width:200px;}
+.modal-img img{width:100%;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.6);}
+.modal-det{flex:1;min-width:0;}
+.det-row{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;}
+.det-lbl{font-size:0.72rem;color:var(--text3);min-width:72px;padding-top:1px;}
+.det-val{font-size:0.82rem;}
+.oracle{font-size:0.78rem;color:var(--text2);line-height:1.6;padding:10px;background:var(--surface2);border-radius:8px;margin-top:8px;white-space:pre-line;}
+.price-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.pp{background:var(--surface3);border:1px solid var(--border);border-radius:8px;padding:5px 11px;}
+.pp-lbl{font-size:0.65rem;color:var(--text3);}
+.pp-val{font-size:0.85rem;font-weight:600;color:var(--gold);}
+.modal-foot{padding:1rem 1.4rem;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.qty-ctrl{display:flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;}
+.qty-btn{background:none;border:none;color:var(--accent);font-size:1.1rem;cursor:pointer;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:4px;}
+.qty-btn:hover{background:var(--surface3);}
+.qty-n{font-size:0.85rem;font-weight:600;min-width:18px;text-align:center;}
+
+/* EMPTY */
+.empty{text-align:center;padding:3.5rem 2rem;}
+.empty-ico{font-size:2.5rem;margin-bottom:.75rem;opacity:.25;}
+.empty-t{font-size:1rem;font-weight:600;color:var(--text2);margin-bottom:.35rem;}
+.empty-s{font-size:0.82rem;color:var(--text3);}
+
+/* LOADING */
+.loading{text-align:center;padding:2.5rem;}
+.spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto .75rem;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* IMPORT MODAL */
+.import-modal{max-width:760px;}
+.import-tabs{display:flex;gap:2px;padding:4px;background:var(--surface2);border-radius:var(--radius);margin-bottom:1.25rem;}
+.import-tab{flex:1;padding:7px;border-radius:7px;border:none;background:none;color:var(--text2);font-size:0.8rem;font-weight:500;cursor:pointer;font-family:inherit;transition:all .15s;text-align:center;}
+.import-tab.active{background:var(--surface3);color:var(--text);}
+.import-panel{display:none;}.import-panel.active{display:block;}
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:2.5rem;text-align:center;cursor:pointer;transition:all .15s;background:var(--surface2);}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent2);background:rgba(155,110,243,0.06);}
+.drop-icon{font-size:2rem;opacity:.4;margin-bottom:.5rem;}
+.drop-t{font-size:.9rem;font-weight:500;color:var(--text2);margin-bottom:.25rem;}
+.drop-s{font-size:.75rem;color:var(--text3);}
+textarea.import-ta{width:100%;height:220px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:.78rem;font-family:monospace;padding:10px 12px;outline:none;resize:vertical;line-height:1.6;}
+textarea.import-ta:focus{border-color:var(--accent2);}
+.import-help{font-size:.73rem;color:var(--text3);margin-top:8px;line-height:1.6;}
+.format-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.fchip{background:var(--surface3);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:.68rem;color:var(--text2);}
+.progress-bar{height:4px;background:var(--surface3);border-radius:4px;overflow:hidden;margin-top:10px;}
+.progress-fill{height:100%;background:var(--accent2);border-radius:4px;transition:width .3s;width:0;}
+.import-log{margin-top:10px;max-height:130px;overflow-y:auto;font-size:.72rem;font-family:monospace;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;line-height:1.8;}
+.log-ok{color:var(--green);}.log-warn{color:var(--gold);}.log-err{color:var(--red);}
+
+/* DECK */
+.deck-layout{display:grid;grid-template-columns:1fr 300px;gap:1.25rem;}
+.deck-side{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);height:fit-content;position:sticky;top:68px;}
+.deck-side-hdr{padding:.9rem 1.1rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.dsht{font-size:.85rem;font-weight:600;}
+.dc{font-size:.75rem;color:var(--text3);}
+.deck-sec-t{padding:3px 1.1rem;font-size:.66rem;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;}
+.deck-row{display:flex;align-items:center;gap:7px;padding:4px 1.1rem;cursor:pointer;transition:background .1s;}
+.deck-row:hover{background:var(--surface2);}
+.dr-qty{font-size:.74rem;font-weight:700;color:var(--accent);min-width:16px;}
+.dr-name{font-size:.78rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dr-price{font-size:.68rem;color:var(--gold);margin-left:auto;}
+.curve-wrap{padding:.9rem 1.1rem;border-top:1px solid var(--border);}
+.curve{display:flex;align-items:flex-end;gap:3px;height:52px;}
+.cbar{flex:1;background:var(--accent2);border-radius:3px 3px 0 0;min-height:3px;display:flex;align-items:flex-start;justify-content:center;padding-top:3px;}
+.cbar span{font-size:.58rem;color:#fff;font-weight:700;}
+.clbls{display:flex;gap:3px;margin-top:3px;}
+.clbl{flex:1;text-align:center;font-size:.58rem;color:var(--text3);}
+
+/* TRADE */
+.trade-grid{display:grid;grid-template-columns:1fr 36px 1fr;gap:1rem;align-items:start;}
+.trade-side{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;}
+.trade-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:.9rem;}
+.trade-t{font-size:.85rem;font-weight:600;}
+.trade-val{font-size:1rem;font-weight:700;color:var(--gold);}
+.trade-vs{display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700;color:var(--text3);padding-top:2.8rem;}
+.trade-result{max-width:480px;margin:1rem auto 0;padding:10px 16px;border-radius:var(--radius);text-align:center;font-size:.85rem;font-weight:500;}
+.tr-even{background:rgba(34,197,94,.1);color:var(--green);}
+.tr-up{background:rgba(155,110,243,.1);color:var(--accent);}
+.tr-down{background:rgba(239,68,68,.1);color:#fca5a5;}
+
+/* NEWS */
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.news-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:all .15s;}
+.news-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.news-thumb{height:140px;display:flex;align-items:center;justify-content:center;}
+.news-body{padding:.9rem;}
+.ns{font-size:.68rem;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;}
+.nt{font-size:.85rem;font-weight:600;line-height:1.4;margin-bottom:4px;}
+.nd{font-size:.7rem;color:var(--text3);}
+
+/* TAGS */
+.tag{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:.68rem;font-weight:600;}
+.t-creature{background:rgba(34,197,94,.15);color:#4ade80;}
+.t-instant{background:rgba(96,165,250,.15);color:#93c5fd;}
+.t-sorcery{background:rgba(239,68,68,.15);color:#fca5a5;}
+.t-enchantment{background:rgba(168,85,247,.15);color:#d8b4fe;}
+.t-artifact{background:rgba(156,163,175,.15);color:#d1d5db;}
+.t-planeswalker{background:rgba(245,158,11,.15);color:#fcd34d;}
+.t-land{background:rgba(180,83,9,.15);color:#d97706;}
+
+.export-pre{font-size:.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text2);font-family:monospace;white-space:pre;overflow:auto;max-height:220px;margin-top:10px;}
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.section-hdr h2{font-size:1rem;font-weight:600;}
+
+/* SCANNER */
+.scan-overlay{position:fixed;inset:0;background:#000;z-index:300;display:none;flex-direction:column;}
+.scan-overlay.open{display:flex;}
+.scan-header{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;background:rgba(0,0,0,.6);flex-shrink:0;}
+.scan-title{font-size:.95rem;font-weight:600;color:#fff;}
+.scan-close{background:rgba(255,255,255,.12);border:none;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.scan-viewport{flex:1;position:relative;overflow:hidden;}
+#scanVideo{width:100%;height:100%;object-fit:cover;display:block;}
+#scanCanvas{display:none;}
+.scan-guide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.scan-frame{width:78%;max-width:320px;aspect-ratio:5/7;border:2px solid rgba(155,110,243,.8);border-radius:10px;box-shadow:0 0 0 2000px rgba(0,0,0,.5);position:relative;}
+.scan-frame::before,.scan-frame::after{content:'';position:absolute;top:-2px;width:28px;height:28px;border-color:var(--accent);border-style:solid;border-radius:3px;}
+.scan-frame::before{left:-2px;border-width:3px 0 0 3px;}
+.scan-frame::after{right:-2px;border-width:3px 3px 0 0;}
+.scan-name-band{position:absolute;top:6%;left:4%;right:4%;height:10%;border:1.5px dashed rgba(155,110,243,.5);border-radius:4px;display:flex;align-items:center;justify-content:center;}
+.scan-name-label{font-size:.6rem;color:rgba(155,110,243,.8);text-transform:uppercase;letter-spacing:.08em;}
+.scan-footer{padding:1rem;background:rgba(0,0,0,.7);flex-shrink:0;}
+.scan-status{text-align:center;font-size:.82rem;color:rgba(255,255,255,.7);margin-bottom:.75rem;min-height:1.2em;}
+.scan-status.scanning{color:var(--accent);}
+.scan-status.found{color:var(--green);}
+.scan-status.err{color:#fca5a5;}
+.scan-btns{display:flex;gap:10px;justify-content:center;}
+.scan-btn{padding:10px 20px;border-radius:30px;border:none;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:7px;transition:all .15s;}
+.scan-btn-capture{background:var(--accent2);color:#fff;}
+.scan-btn-capture:hover{background:var(--accent3);}
+.scan-btn-capture:active{transform:scale(.96);}
+.scan-btn-photo{background:rgba(255,255,255,.12);color:#fff;}
+.scan-btn-photo:hover{background:rgba(255,255,255,.2);}
+.scan-result{background:rgba(20,20,32,.95);border:1px solid rgba(155,110,243,.3);border-radius:14px;padding:.9rem;margin-bottom:.75rem;display:none;}
+.scan-result.show{display:flex;gap:.75rem;align-items:center;}
+.scan-result-img{width:52px;border-radius:6px;flex-shrink:0;}
+.scan-result-info{flex:1;min-width:0;}
+.scan-result-name{font-size:.88rem;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.scan-result-set{font-size:.72rem;color:rgba(255,255,255,.5);margin-bottom:5px;}
+.scan-result-price{font-size:.8rem;font-weight:600;color:var(--gold);}
+.scan-result-add{background:var(--accent2);border:none;color:#fff;padding:7px 14px;border-radius:20px;font-size:.78rem;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0;}
+.scan-result-add:active{transform:scale(.96);}
+.scan-count{position:absolute;top:.75rem;left:.75rem;background:rgba(0,0,0,.65);border:1px solid rgba(155,110,243,.3);border-radius:20px;padding:3px 10px;font-size:.72rem;color:var(--accent);}
+#photoCapture{display:none;}
+
+@media(max-width:768px){
+  .deck-layout{grid-template-columns:1fr;}
+  .modal-body{flex-direction:column;}
+  .modal-img{width:100%;max-width:200px;margin:0 auto;}
+  .trade-grid{grid-template-columns:1fr;}
+  .trade-vs{display:none;}
+  nav{padding:0 .75rem;}
+  main{padding:1rem;}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <svg class="logo-mark" viewBox="0 0 26 26" fill="none">
+      <path d="M13 2 L22 8 L22 18 L13 24 L4 18 L4 8 Z" fill="#9b6ef3" opacity=".25"/>
+      <path d="M13 2 L22 8 L22 18 L13 24 L4 18 L4 8 Z" stroke="#9b6ef3" stroke-width="1.5"/>
+      <path d="M13 2 L13 24" stroke="#9b6ef3" stroke-width="1" opacity=".4"/>
+      <path d="M4 8 L22 8" stroke="#9b6ef3" stroke-width="1" opacity=".4"/>
+      <path d="M4 18 L22 18" stroke="#9b6ef3" stroke-width="1" opacity=".4"/>
+      <circle cx="13" cy="13" r="3" fill="#9b6ef3"/>
+    </svg>
+    Guildvault
+  </div>
+  <div class="nav-tabs">
+    <button class="tab active" onclick="showPage('search')" id="tab-search">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg>
+      Search
+    </button>
+    <button class="tab" onclick="showPage('collection')" id="tab-collection">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="11" height="9" rx="1"/><path d="M4 2.5V1.5M10 2.5V1.5M1.5 6h11"/></svg>
+      Collection
+    </button>
+    <button class="tab" onclick="showPage('decks')" id="tab-decks">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4l1-2h7l1 2M3.5 4v7h7V4"/><path d="M5 7h4"/></svg>
+      Decks
+    </button>
+    <button class="tab" onclick="showPage('trades')" id="tab-trades">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 5h11M1.5 5l2.5-2.5M1.5 5l2.5 2.5M12.5 9H1.5M12.5 9l-2.5-2.5M12.5 9l-2.5 2.5"/></svg>
+      Trades
+    </button>
+    <button class="tab" onclick="showPage('news')" id="tab-news">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="1.5" width="11" height="11" rx="1"/><path d="M4 5h6M4 8h4"/></svg>
+      News
+    </button>
+  </div>
+  <div class="nav-right">
+    <button class="btn btn-sm" id="scanNavBtn" onclick="openScanner()" style="background:rgba(155,110,243,.15);border-color:rgba(155,110,243,.3);color:var(--accent);">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 4V2.5A1.5 1.5 0 012.5 1H4M10 1h1.5A1.5 1.5 0 0113 2.5V4M13 10v1.5A1.5 1.5 0 0111.5 13H10M4 13H2.5A1.5 1.5 0 011 11.5V10"/><circle cx="7" cy="7" r="2.5"/></svg>
+      Scan
+    </button>
+    <button class="btn btn-sm" onclick="openImport()">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 2v7M4.5 6.5L7 9l2.5-2.5"/></svg>
+      Import
+    </button>
+    <div class="badge" id="coll-badge">0 cards</div>
+  </div>
+</nav>
+
+<main>
+
+<!-- SEARCH -->
+<div id="page-search" class="page active">
+  <div class="search-row">
+    <div class="search-box">
+      <svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg>
+      <input type="text" id="searchInput" placeholder="Search cards by name, type, ability…" autocomplete="off">
+    </div>
+    <select id="colorFilter" onchange="triggerSearch()">
+      <option value="">All Colors</option>
+      <option value="W">White</option><option value="U">Blue</option><option value="B">Black</option>
+      <option value="R">Red</option><option value="G">Green</option><option value="C">Colorless</option><option value="M">Multicolor</option>
+    </select>
+    <select id="typeFilter" onchange="triggerSearch()">
+      <option value="">All Types</option>
+      <option value="creature">Creature</option><option value="instant">Instant</option><option value="sorcery">Sorcery</option>
+      <option value="enchantment">Enchantment</option><option value="artifact">Artifact</option><option value="planeswalker">Planeswalker</option><option value="land">Land</option>
+    </select>
+    <select id="setFilter" onchange="triggerSearch()"><option value="">All Sets</option></select>
+    <select id="rarityFilter" onchange="triggerSearch()">
+      <option value="">All Rarities</option>
+      <option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="mythic">Mythic</option>
+    </select>
+  </div>
+  <div class="pill-row">
+    <span style="font-size:.72rem;color:var(--text3)">Quick:</span>
+    <button class="pill" onclick="qs('Lightning Bolt')">Lightning Bolt</button>
+    <button class="pill" onclick="qs('Counterspell')">Counterspell</button>
+    <button class="pill" onclick="qs('Sol Ring')">Sol Ring</button>
+    <button class="pill" onclick="qs('Jace the Mind Sculptor')">Jace TMS</button>
+    <button class="pill" onclick="qs('Force of Will')">Force of Will</button>
+    <button class="pill" onclick="qs('Snapcaster Mage')">Snapcaster</button>
+    <button class="pill" onclick="qs('Mox Diamond')">Mox Diamond</button>
+    <button class="pill" onclick="qs('Ragavan')">Ragavan</button>
+  </div>
+  <div id="searchResults">
+    <div class="empty"><div class="empty-ico">🔍</div><div class="empty-t">Search for Magic cards</div><div class="empty-s">Type a name or use quick-search above</div></div>
+  </div>
+</div>
+
+<!-- COLLECTION -->
+<div id="page-collection" class="page">
+  <div class="stats-row" id="collStats">
+    <div class="stat"><div class="stat-lbl">Total Cards</div><div class="stat-val purple" id="s-total">0</div></div>
+    <div class="stat"><div class="stat-lbl">Unique Cards</div><div class="stat-val" id="s-unique">0</div></div>
+    <div class="stat"><div class="stat-lbl">Est. Value</div><div class="stat-val gold" id="s-val">$0.00</div></div>
+    <div class="stat"><div class="stat-lbl">Most Valuable</div><div class="stat-val teal" id="s-top" style="font-size:.8rem">—</div></div>
+  </div>
+  <div class="search-row">
+    <div class="search-box" style="flex:1">
+      <svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg>
+      <input type="text" id="collSearch" placeholder="Filter collection…" oninput="renderColl()" autocomplete="off">
+    </div>
+    <select id="collSort" onchange="renderColl()">
+      <option value="name">Name A–Z</option>
+      <option value="price-d">Price ↓</option><option value="price-a">Price ↑</option>
+      <option value="qty-d">Quantity ↓</option><option value="added">Recently Added</option>
+    </select>
+    <button class="btn" onclick="openImport()">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 2v7M4.5 6.5L7 9l2.5-2.5"/></svg>
+      Import
+    </button>
+    <button class="btn" onclick="exportColl()">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 9V2M4.5 4.5L7 2l2.5 2.5"/></svg>
+      Export
+    </button>
+    <button class="btn btn-danger btn-sm" onclick="if(confirm('Clear entire collection?')){state.coll={};saveColl();renderColl();}">Clear All</button>
+  </div>
+  <div id="collGrid">
+    <div class="empty"><div class="empty-ico">📦</div><div class="empty-t">Collection is empty</div><div class="empty-s">Search for cards to add, or import a file</div></div>
+  </div>
+</div>
+
+<!-- DECKS -->
+<div id="page-decks" class="page">
+  <div id="decks-home">
+    <div class="section-hdr">
+      <h2>My Decks</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="openDeckImport()">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 2v7M4.5 6.5L7 9l2.5-2.5"/></svg>
+          Import Deck
+        </button>
+        <button class="btn btn-primary" onclick="createDeck()">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 2v10M2 7h10"/></svg>
+          New Deck
+        </button>
+      </div>
+    </div>
+    <div id="decksList"></div>
+  </div>
+  <div id="deck-builder" style="display:none;">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;">
+      <button class="btn btn-sm" onclick="closeBuilder()">← Back</button>
+      <input id="deckNameInput" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:7px 12px;font-size:.95rem;font-weight:600;color:var(--text);flex:1;font-family:inherit;outline:none;" placeholder="Deck name…">
+      <button class="btn btn-primary btn-sm" onclick="saveDeck()">Save</button>
+    </div>
+    <div class="deck-layout">
+      <div>
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg>
+            <input type="text" id="deckSrchIn" placeholder="Search cards to add…" autocomplete="off">
+          </div>
+        </div>
+        <div id="deckSrchRes"></div>
+      </div>
+      <div class="deck-side" id="deckSide">
+        <div class="deck-side-hdr"><span class="dsht">Deck</span><span class="dc" id="dcCount">0/60</span></div>
+        <div id="deckContents" style="max-height:420px;overflow-y:auto;padding:6px 0;"></div>
+        <div class="curve-wrap" id="deckCurve">
+          <div style="font-size:.68rem;color:var(--text3);margin-bottom:6px;">Mana Curve</div>
+          <div class="curve" id="manaCurve"></div>
+          <div class="clbls"><div class="clbl">0</div><div class="clbl">1</div><div class="clbl">2</div><div class="clbl">3</div><div class="clbl">4</div><div class="clbl">5</div><div class="clbl">6+</div></div>
+          <div style="margin-top:8px;display:flex;gap:6px;">
+            <button class="btn btn-sm" style="flex:1;justify-content:center;" onclick="exportDeckList()">Export</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TRADES -->
+<div id="page-trades" class="page">
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1rem;font-weight:600;margin-bottom:.2rem;">Trade Calculator</h2>
+    <p style="font-size:.8rem;color:var(--text3);">Type card names to auto-fetch prices and check if a trade is fair</p>
+  </div>
+  <div class="trade-grid">
+    <div class="trade-side">
+      <div class="trade-hdr"><span class="trade-t">You Give</span><span class="trade-val" id="tg-total">$0.00</span></div>
+      <div class="search-row" style="margin-bottom:.6rem;">
+        <div class="search-box"><svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg><input type="text" id="tradeGiveIn" placeholder="Card name…" autocomplete="off"></div>
+      </div>
+      <div id="tradeGiveList"></div>
+    </div>
+    <div class="trade-vs">VS</div>
+    <div class="trade-side">
+      <div class="trade-hdr"><span class="trade-t">You Get</span><span class="trade-val" id="tget-total">$0.00</span></div>
+      <div class="search-row" style="margin-bottom:.6rem;">
+        <div class="search-box"><svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg><input type="text" id="tradeGetIn" placeholder="Card name…" autocomplete="off"></div>
+      </div>
+      <div id="tradeGetList"></div>
+    </div>
+  </div>
+  <div id="tradeResult" class="trade-result tr-even" style="display:none;"></div>
+</div>
+
+<!-- NEWS -->
+<div id="page-news" class="page">
+  <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">MTG News & Updates</h2>
+  <div class="news-grid" id="newsGrid"></div>
+</div>
+
+</main>
+
+<!-- ── CARD MODAL ── -->
+<div class="overlay" id="cardModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div>
+        <div style="font-size:1.05rem;font-weight:600;" id="mName"></div>
+        <div style="display:flex;gap:7px;margin-top:5px;align-items:center;flex-wrap:wrap;" id="mMeta"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-img"><img id="mImg" src="" alt=""></div>
+      <div class="modal-det" id="mDet"></div>
+    </div>
+    <div class="modal-foot" id="mFoot"></div>
+  </div>
+</div>
+
+<!-- ── IMPORT MODAL ── -->
+<div class="overlay" id="importModal" onclick="if(event.target===this)closeImport()">
+  <div class="modal import-modal">
+    <div class="modal-hdr">
+      <div>
+        <div style="font-size:1.05rem;font-weight:600;">Import Collection</div>
+        <div style="font-size:.75rem;color:var(--text3);margin-top:2px;">Add cards from a file or paste text in any popular format</div>
+      </div>
+      <button class="modal-close" onclick="closeImport()"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+    <div style="padding:1.2rem 1.4rem;">
+      <div class="import-tabs">
+        <button class="import-tab active" onclick="switchImport('file')">📁 Upload File</button>
+        <button class="import-tab" onclick="switchImport('paste')">📋 Paste Text</button>
+        <button class="import-tab" onclick="switchImport('url')">🔗 Archidekt URL</button>
+        <button class="import-tab" onclick="switchImport('formats')">ℹ️ Formats</button>
+      </div>
+
+      <!-- FILE -->
+      <div class="import-panel active" id="imp-file">
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+          <div class="drop-icon">📂</div>
+          <div class="drop-t">Drop a file here or click to browse</div>
+          <div class="drop-s">Supports .txt, .csv, .dec, .mwdeck, .cod, .dek, .json</div>
+        </div>
+        <input type="file" id="fileInput" accept=".txt,.csv,.dec,.mwdeck,.cod,.dek,.json" style="display:none" onchange="handleFileInput(event)">
+        <div style="margin-top:10px;">
+          <div class="format-chips">
+            <span class="fchip">MTGO .dek</span><span class="fchip">Arena .txt</span><span class="fchip">Moxfield .csv</span><span class="fchip">Deckbox .csv</span>
+            <span class="fchip">ManaBox .csv</span><span class="fchip">Archidekt .csv</span><span class="fchip">TappedOut .csv</span><span class="fchip">CardKingdom .csv</span>
+            <span class="fchip">Dragonshield .csv</span><span class="fchip">.cod (Cockatrice)</span><span class="fchip">.dec (Apprentice)</span><span class="fchip">Scryfall JSON</span>
+          </div>
+        </div>
+        <div class="progress-bar" id="fileProgress" style="display:none;"><div class="progress-fill" id="fillBar"></div></div>
+        <div class="import-log" id="importLog" style="display:none;"></div>
+      </div>
+
+      <!-- PASTE -->
+      <div class="import-panel" id="imp-paste">
+        <textarea class="import-ta" id="pasteArea" placeholder="Paste your decklist or collection here…
+
+Supported formats:
+  4 Lightning Bolt
+  4 Lightning Bolt (M11)
+  4 Lightning Bolt (M11) 141
+  4x Lightning Bolt
+  1 Lightning Bolt [M11] #141 foil
+
+MTGO format:
+  4 Lightning Bolt
+
+Arena format:
+  4 Lightning Bolt (M11) 141
+  
+CSV columns (auto-detected):
+  Count,Name,Edition,Foil,…"></textarea>
+        <div class="import-help">Guildvault auto-detects the format. Each card is resolved via the Scryfall API.</div>
+        <div class="progress-bar" id="pasteProgress" style="display:none;"><div class="progress-fill" id="pasteFill"></div></div>
+        <div class="import-log" id="pasteLog" style="display:none;"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
+          <button class="btn" onclick="document.getElementById('pasteArea').value=''">Clear</button>
+          <button class="btn btn-primary" onclick="importPaste()">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 2v7"/></svg>
+            Import
+          </button>
+        </div>
+      </div>
+
+      <!-- URL -->
+      <div class="import-panel" id="imp-url">
+        <p style="font-size:.82rem;color:var(--text2);margin-bottom:.75rem;">Paste an Archidekt or Moxfield deck URL to import all cards automatically.</p>
+        <div class="search-box" style="margin-bottom:.75rem;">
+          <svg class="si" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="3.5"/><path d="M9 9l3 3"/></svg>
+          <input type="text" id="urlInput" placeholder="https://archidekt.com/decks/… or https://moxfield.com/decks/…" style="width:100%;" autocomplete="off">
+        </div>
+        <div class="progress-bar" id="urlProgress" style="display:none;"><div class="progress-fill" id="urlFill"></div></div>
+        <div class="import-log" id="urlLog" style="display:none;"></div>
+        <button class="btn btn-primary" onclick="importURL()" style="margin-top:10px;">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9v3h10V9M7 2v7"/></svg>
+          Fetch & Import
+        </button>
+      </div>
+
+      <!-- FORMATS -->
+      <div class="import-panel" id="imp-formats">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;font-size:.78rem;">
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">Plain Decklist (.txt)</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">4 Lightning Bolt
+4 Lightning Bolt (M11)
+4 Lightning Bolt (M11) 141
+4x Lightning Bolt
+1 Lightning Bolt [M11] 141 foil</pre>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">MTGO .dek / .dec</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">// Main Deck
+4 Lightning Bolt
+4 Counterspell
+// Sideboard
+2 Pyroblast</pre>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">ManaBox / Deckbox CSV</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">Count,Name,Edition,Foil
+4,Lightning Bolt,M11,
+1,Black Lotus,LEA,foil</pre>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">Archidekt / Moxfield CSV</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">Quantity,Name,Printing,Is Foil
+4,Lightning Bolt,M11,No
+1,Black Lotus,LEA,Yes</pre>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">Dragonshield CSV</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">Folder Name,Quantity,Card Name,
+Deck,4,Lightning Bolt,
+Deck,1,Black Lotus,</pre>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:.4rem;color:var(--accent)">Cockatrice .cod (XML)</div>
+            <pre style="color:var(--text2);line-height:1.7;background:var(--surface2);padding:8px;border-radius:8px;font-size:.72rem;">&lt;zone name="main"&gt;
+  &lt;card number="4"
+    name="Lightning Bolt"/&gt;
+&lt;/zone&gt;</pre>
+          </div>
+        </div>
+        <p style="font-size:.72rem;color:var(--text3);margin-top:1rem;">All formats auto-detected. Duplicate cards are merged, not overwritten. Foil flag is preserved where available.</p>
+      </div>
+
+      <div id="importSummary" style="display:none;margin-top:10px;padding:10px 14px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);font-size:.8rem;color:var(--green);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DECK IMPORT MODAL ── -->
+<div class="overlay" id="deckImportModal" onclick="if(event.target===this)closeDeckImport()">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-hdr">
+      <div style="font-size:1.05rem;font-weight:600;">Import Deck</div>
+      <button class="modal-close" onclick="closeDeckImport()"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+    <div style="padding:1.2rem 1.4rem;">
+      <div style="margin-bottom:.75rem;">
+        <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px;">Deck Name</label>
+        <input id="diName" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-size:.85rem;color:var(--text);font-family:inherit;outline:none;" placeholder="My Deck">
+      </div>
+      <div style="margin-bottom:.75rem;">
+        <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px;">Decklist</label>
+        <textarea class="import-ta" id="diText" style="height:180px;" placeholder="Paste decklist:
+4 Lightning Bolt
+4 Counterspell
+…
+
+Sideboard:
+2 Pyroblast"></textarea>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:.75rem;align-items:center;">
+        <span style="font-size:.75rem;color:var(--text3);">or upload:</span>
+        <button class="btn btn-sm" onclick="document.getElementById('deckFileIn').click()">Browse File</button>
+        <input type="file" id="deckFileIn" accept=".txt,.dec,.dek,.cod" style="display:none;" onchange="handleDeckFile(event)">
+      </div>
+      <div class="progress-bar" id="diProgress" style="display:none;"><div class="progress-fill" id="diFill"></div></div>
+      <div class="import-log" id="diLog" style="display:none;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button class="btn" onclick="closeDeckImport()">Cancel</button>
+        <button class="btn btn-primary" onclick="importDeck()">Import Deck</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EXPORT MODAL ── -->
+<div class="overlay" id="exportModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-hdr">
+      <div style="font-size:1.05rem;font-weight:600;" id="exportTitle">Export</div>
+      <button class="modal-close" onclick="document.getElementById('exportModal').classList.remove('open')"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+    <div style="padding:1.2rem 1.4rem;">
+      <div style="display:flex;gap:6px;margin-bottom:.75rem;">
+        <button class="btn btn-sm" onclick="setExportFmt('mtgo')">MTGO / Arena</button>
+        <button class="btn btn-sm" onclick="setExportFmt('csv')">CSV</button>
+        <button class="btn btn-sm" onclick="setExportFmt('json')">JSON</button>
+      </div>
+      <pre class="export-pre" id="exportPre"></pre>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:.75rem;" onclick="copyExport()">Copy to Clipboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── CARD SCANNER ── -->
+<div class="scan-overlay" id="scanOverlay">
+  <div class="scan-header">
+    <div class="scan-title">
+      <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:6px"><path d="M1 4V2.5A1.5 1.5 0 012.5 1H4M10 1h1.5A1.5 1.5 0 0113 2.5V4M13 10v1.5A1.5 1.5 0 0111.5 13H10M4 13H2.5A1.5 1.5 0 011 11.5V10"/><circle cx="7" cy="7" r="2.5"/></svg>
+      Scan Card
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="font-size:.72rem;color:rgba(155,110,243,.8)" id="scanAddedCount"></div>
+      <button class="scan-close" onclick="closeScanner()">
+        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2l10 10M12 2L2 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="scan-viewport">
+    <video id="scanVideo" playsinline autoplay muted></video>
+    <canvas id="scanCanvas"></canvas>
+    <div class="scan-guide">
+      <div class="scan-frame">
+        <div class="scan-name-band"><span class="scan-name-label">align card name here</span></div>
+      </div>
+    </div>
+    <div class="scan-count" id="scanSessionCount" style="display:none"></div>
+  </div>
+
+  <div class="scan-footer">
+    <div class="scan-result" id="scanResult">
+      <img class="scan-result-img" id="scanResultImg" src="" alt="">
+      <div class="scan-result-info">
+        <div class="scan-result-name" id="scanResultName"></div>
+        <div class="scan-result-set" id="scanResultSet"></div>
+        <div class="scan-result-price" id="scanResultPrice"></div>
+      </div>
+      <button class="scan-result-add" id="scanResultAdd" onclick="confirmScanAdd()">+ Add</button>
+    </div>
+    <div class="scan-status" id="scanStatus">Point camera at a Magic card</div>
+    <div class="scan-btns">
+      <button class="scan-btn scan-btn-capture" id="scanCaptureBtn" onclick="captureFrame()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3.5"/><path d="M1 5V4a2 2 0 012-2h1.5M13.5 2H15a2 2 0 012 2v1M1 11v1a2 2 0 002 2h1.5M13.5 16H15a2 2 0 002-2v-1" transform="scale(0.9) translate(0.8,0.8)"/></svg>
+        Capture
+      </button>
+      <label class="scan-btn scan-btn-photo" style="cursor:pointer;">
+        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="12" height="9" rx="1"/><circle cx="7" cy="7.5" r="2.5"/><path d="M5 3V2.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5V3"/></svg>
+        Photo
+        <input type="file" accept="image/*" capture="environment" id="photoCapture" onchange="handlePhotoCapture(event)">
+      </label>
+    </div>
+  </div>
+</div>
+
+<input type="file" accept="image/*" id="photoCaptureFallback" style="display:none" onchange="handlePhotoCapture(event)">
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+const S = {
+  coll: JSON.parse(localStorage.getItem('gv-coll')||'{}'),
+  decks: JSON.parse(localStorage.getItem('gv-decks')||'[]'),
+  cache: {},
+  modal: null,
+  activeDeck: null,
+  deckCards: {},
+  tradeGive: [],
+  tradeGet: [],
+  exportData: null,
+  exportFmt: 'mtgo',
+};
+
+function saveColl(){ localStorage.setItem('gv-coll',JSON.stringify(S.coll)); updBadge(); }
+function saveDecks(){ localStorage.setItem('gv-decks',JSON.stringify(S.decks)); }
+function updBadge(){ const t=Object.values(S.coll).reduce((s,c)=>s+(c.qty||0),0); document.getElementById('coll-badge').textContent=t+' card'+(t!==1?'s':''); }
+updBadge();
+
+// ══════════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════════
+function showPage(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  document.getElementById('tab-'+n).classList.add('active');
+  if(n==='collection')renderColl();
+  if(n==='decks')renderDecks();
+  if(n==='news')renderNews();
+}
+
+// ══════════════════════════════════════════════════════
+// SCRYFALL
+// ══════════════════════════════════════════════════════
+async function sfSearch(q){
+  if(!q||q.trim().length<2) return [];
+  try{
+    const r=await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(q)}&order=name`);
+    if(!r.ok) return [];
+    return (await r.json()).data||[];
+  }catch{return [];}
+}
+async function sfNamed(name){
+  const k=name.toLowerCase();
+  if(S.cache[k]) return S.cache[k];
+  try{
+    const r=await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(name)}`);
+    if(!r.ok) return null;
+    const d=await r.json();
+    S.cache[k]=d; return d;
+  }catch{return null;}
+}
+async function sfById(id){
+  try{
+    const r=await fetch(`https://api.scryfall.com/cards/${id}`);
+    if(!r.ok) return null;
+    return await r.json();
+  }catch{return null;}
+}
+
+// Populate sets
+fetch('https://api.scryfall.com/sets').then(r=>r.json()).then(d=>{
+  const sel=document.getElementById('setFilter');
+  (d.data||[]).filter(s=>['expansion','core','masters','draft_innovation'].includes(s.set_type)).slice(0,60).forEach(s=>{
+    const o=document.createElement('option');o.value=s.code;o.textContent=s.name;sel.appendChild(o);
+  });
+}).catch(()=>{});
+
+// ══════════════════════════════════════════════════════
+// SEARCH PAGE
+// ══════════════════════════════════════════════════════
+let srchT;
+document.getElementById('searchInput').addEventListener('input',()=>{clearTimeout(srchT);srchT=setTimeout(triggerSearch,380);});
+async function triggerSearch(){
+  const q=buildQ(); if(!q) return;
+  showLoad('searchResults');
+  renderCards(await sfSearch(q),'searchResults','search');
+}
+function buildQ(){
+  const parts=[];
+  const n=document.getElementById('searchInput').value.trim(); if(n) parts.push(n);
+  const co=document.getElementById('colorFilter').value;
+  if(co==='M') parts.push('c:m'); else if(co==='C') parts.push('c:c'); else if(co) parts.push(`c:${co}`);
+  const ty=document.getElementById('typeFilter').value; if(ty) parts.push(`t:${ty}`);
+  const st=document.getElementById('setFilter').value; if(st) parts.push(`s:${st}`);
+  const ra=document.getElementById('rarityFilter').value; if(ra) parts.push(`r:${ra}`);
+  return parts.join(' ');
+}
+function qs(n){document.getElementById('searchInput').value=n;triggerSearch();}
+
+// ══════════════════════════════════════════════════════
+// CARD STORE — avoids passing JSON through HTML attributes
+// ══════════════════════════════════════════════════════
+const cardStore = {};
+function storeCard(c){ if(c&&c.id) cardStore[c.id]=c; return c; }
+function getCard(id){ return cardStore[id]||S.coll[id]?.card||S.deckCards[id]?.card||null; }
+
+// ══════════════════════════════════════════════════════
+// CARD RENDER
+// ══════════════════════════════════════════════════════
+function renderCards(cards,cid,ctx){
+  const el=document.getElementById(cid);
+  if(!cards.length){el.innerHTML=`<div class="empty"><div class="empty-ico">🎴</div><div class="empty-t">No cards found</div><div class="empty-s">Try a different search</div></div>`;return;}
+  cards.slice(0,40).forEach(c=>storeCard(c));
+  el.innerHTML=`<div class="card-grid">${cards.slice(0,40).map(c=>cardHTML(c,ctx)).join('')}</div>`;
+}
+function cardHTML(c,ctx){
+  const img=c.image_uris?.normal||c.card_faces?.[0]?.image_uris?.normal||'';
+  const p=c.prices?.usd?`$${(+c.prices.usd).toFixed(2)}`:c.prices?.eur?`€${(+c.prices.eur).toFixed(2)}`:'—';
+  const nil=!c.prices?.usd&&!c.prices?.eur;
+  const qty=S.coll[c.id]?.qty||0;
+  const id=c.id;
+  return `<div class="card-item" onclick="openModalById('${id}')">
+    <div class="ci-img">${img?`<img src="${img}" alt="${escH(c.name)}" loading="lazy" onerror="this.style.display='none'">`:`<div class="ci-img-ph"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg></div>`}${qty?`<div class="qty-dot">${qty}</div>`:''}</div>
+    <div class="ci-info">
+      <div class="ci-name">${escH(c.name)}</div>
+      <div class="ci-set">${escH((c.set_name||'').slice(0,20))} · <span class="rar ${rarCls(c.rarity)}"></span></div>
+      <div class="ci-price${nil?' nil':''}">${p}</div>
+    </div>
+    <div class="card-actions">
+      <button class="ca-btn ca-add" onclick="event.stopPropagation();addCollById('${id}')">+ Collection</button>
+      ${ctx==='deck'?`<button class="ca-btn ca-sec" onclick="event.stopPropagation();addToDeckById('${id}')">+ Deck</button>`:`<button class="ca-btn ca-sec" onclick="event.stopPropagation();addTradeById('${id}','give')">Trade</button>`}
+    </div>
+  </div>`;
+}
+function rarCls(r){return {common:'rc',uncommon:'ru',rare:'rr',mythic:'rm',special:'rs'}[r]||'rc';}
+function showLoad(id){document.getElementById(id).innerHTML=`<div class="loading"><div class="spinner"></div>Loading…</div>`;}
+
+// ══════════════════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════════════════
+function openModalById(id){ const c=getCard(id); if(c) openModal(c); }
+function openModal(c){
+  if(!c) return;
+  S.modal=c;
+  const img=c.image_uris?.normal||c.card_faces?.[0]?.image_uris?.normal||'';
+  const oracle=c.oracle_text||c.card_faces?.[0]?.oracle_text||'';
+  const mc=c.mana_cost||c.card_faces?.[0]?.mana_cost||'';
+  document.getElementById('mName').textContent=c.name;
+  document.getElementById('mImg').src=img;
+  document.getElementById('mImg').alt=c.name;
+  document.getElementById('mMeta').innerHTML=`<span class="tag t-${typeTag(c.type_line)}">${(c.type_line||'').split('—')[0].trim()}</span>${rarBadge(c.rarity)}${c.set_name?`<span style="font-size:.7rem;color:var(--text3)">${escH(c.set_name)}</span>`:''}`;
+  document.getElementById('mDet').innerHTML=`
+    ${mc?`<div class="det-row"><span class="det-lbl">Mana</span><span class="det-val">${fmtMana(mc)}</span></div>`:''}
+    ${c.cmc!==undefined?`<div class="det-row"><span class="det-lbl">CMC</span><span class="det-val">${c.cmc}</span></div>`:''}
+    ${c.type_line?`<div class="det-row"><span class="det-lbl">Type</span><span class="det-val">${escH(c.type_line)}</span></div>`:''}
+    ${c.power?`<div class="det-row"><span class="det-lbl">P/T</span><span class="det-val">${c.power}/${c.toughness}</span></div>`:''}
+    ${c.loyalty?`<div class="det-row"><span class="det-lbl">Loyalty</span><span class="det-val">${c.loyalty}</span></div>`:''}
+    ${c.set_name?`<div class="det-row"><span class="det-lbl">Set</span><span class="det-val">${escH(c.set_name)} (${(c.set||'').toUpperCase()})</span></div>`:''}
+    ${c.artist?`<div class="det-row"><span class="det-lbl">Artist</span><span class="det-val">${escH(c.artist)}</span></div>`:''}
+    ${c.legalities?.commander?`<div class="det-row"><span class="det-lbl">Commander</span><span class="det-val" style="color:${c.legalities.commander==='legal'?'var(--green)':'var(--red)'}">${c.legalities.commander}</span></div>`:''}
+    ${oracle?`<div class="oracle">${escH(oracle)}</div>`:''}
+    <div class="price-pills">
+      ${c.prices?.usd?`<div class="pp"><div class="pp-lbl">TCGplayer</div><div class="pp-val">$${(+c.prices.usd).toFixed(2)}</div></div>`:''}
+      ${c.prices?.usd_foil?`<div class="pp"><div class="pp-lbl">TCG Foil</div><div class="pp-val">$${(+c.prices.usd_foil).toFixed(2)}</div></div>`:''}
+      ${c.prices?.eur?`<div class="pp"><div class="pp-lbl">Cardmarket</div><div class="pp-val">€${(+c.prices.eur).toFixed(2)}</div></div>`:''}
+      ${c.prices?.tix?`<div class="pp"><div class="pp-lbl">MTGO</div><div class="pp-val">${(+c.prices.tix).toFixed(2)} tix</div></div>`:''}
+    </div>`;
+  const qty=S.coll[c.id]?.qty||0;
+  document.getElementById('mFoot').innerHTML=`<div class="qty-ctrl"><button class="qty-btn" onclick="chQty(-1)">−</button><span class="qty-n" id="mqty">${qty}</span><button class="qty-btn" onclick="chQty(1)">+</button></div><span style="font-size:.76rem;color:var(--text3)">in collection</span><div style="flex:1"></div>${c.scryfall_uri?`<a href="${c.scryfall_uri}" target="_blank" class="btn btn-sm">Scryfall ↗</a>`:''}`;
+  document.getElementById('cardModal').classList.add('open');
+}
+function chQty(d){
+  const c=S.modal; if(!c) return;
+  const n=Math.max(0,(S.coll[c.id]?.qty||0)+d);
+  if(!n) delete S.coll[c.id]; else S.coll[c.id]={qty:n,card:c,added:Date.now()};
+  saveColl(); document.getElementById('mqty').textContent=n;
+}
+function closeModal(){document.getElementById('cardModal').classList.remove('open');S.modal=null;}
+function fmtMana(s){return s.replace(/\{([^}]+)\}/g,(_,x)=>{const m={W:'W',U:'U',B:'B',R:'R',G:'G',C:'C'};const k=x.toUpperCase();return `<span class="mana mana-${m[k]?k:'num'}">${x}</span>`;});}
+function typeTag(t=''){const tl=t.toLowerCase();for(const k of['creature','instant','sorcery','enchantment','artifact','planeswalker','land'])if(tl.includes(k))return k;return 'artifact';}
+function rarBadge(r){const cls={common:'rc',uncommon:'ru',rare:'rr',mythic:'rm',special:'rs'};return `<span class="rar ${cls[r]||'rc'}"></span>`;}
+
+// ══════════════════════════════════════════════════════
+// COLLECTION
+// ══════════════════════════════════════════════════════
+function addCollById(id){ const c=getCard(id); if(c) addColl(c); }
+function addColl(c){
+  if(!c) return;
+  storeCard(c);
+  if(S.coll[c.id]) S.coll[c.id].qty++; else S.coll[c.id]={qty:1,card:c,added:Date.now()};
+  saveColl(); toast(`Added ${c.name}`);
+}
+function renderColl(){
+  const q=(document.getElementById('collSearch').value||'').toLowerCase();
+  const srt=document.getElementById('collSort').value;
+  let entries=Object.entries(S.coll).filter(([,v])=>v.card);
+  if(q) entries=entries.filter(([,v])=>(v.card.name||'').toLowerCase().includes(q));
+  if(srt==='name') entries.sort((a,b)=>(a[1].card.name||'').localeCompare(b[1].card.name||''));
+  else if(srt==='price-d') entries.sort((a,b)=>+(b[1].card.prices?.usd||0)-+(a[1].card.prices?.usd||0));
+  else if(srt==='price-a') entries.sort((a,b)=>+(a[1].card.prices?.usd||0)-+(b[1].card.prices?.usd||0));
+  else if(srt==='qty-d') entries.sort((a,b)=>b[1].qty-a[1].qty);
+  else entries.sort((a,b)=>(b[1].added||0)-(a[1].added||0));
+  const tot=entries.reduce((s,[,v])=>s+v.qty,0);
+  const val=entries.reduce((s,[,v])=>s+v.qty*(+(v.card.prices?.usd||0)),0);
+  document.getElementById('s-total').textContent=tot;
+  document.getElementById('s-unique').textContent=entries.length;
+  document.getElementById('s-val').textContent='$'+val.toFixed(2);
+  const top=[...entries].sort((a,b)=>+(b[1].card.prices?.usd||0)-+(a[1].card.prices?.usd||0));
+  document.getElementById('s-top').textContent=top[0]?(top[0][1].card.name||'').slice(0,18):'—';
+  const el=document.getElementById('collGrid');
+  if(!entries.length){el.innerHTML=`<div class="empty"><div class="empty-ico">📦</div><div class="empty-t">${q?'No matches':'Collection is empty'}</div><div class="empty-s">${q?'Try a different filter':'Search cards to add, or use Import'}</div></div>`;return;}
+  renderCards(entries.map(([,v])=>v.card),'collGrid','collection');
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════════════════════
+let _exportEntries=null;
+function exportColl(){
+  _exportEntries=Object.values(S.coll).filter(v=>v.card);
+  document.getElementById('exportTitle').textContent='Export Collection';
+  document.getElementById('exportModal').classList.add('open');
+  setExportFmt('mtgo');
+}
+function exportDeckList(){
+  _exportEntries=Object.values(S.deckCards).filter(v=>v.card);
+  document.getElementById('exportTitle').textContent='Export Deck';
+  document.getElementById('exportModal').classList.add('open');
+  setExportFmt('mtgo');
+}
+function setExportFmt(fmt){
+  S.exportFmt=fmt;
+  const entries=_exportEntries||[];
+  let text='';
+  if(fmt==='mtgo'){
+    text=entries.map(v=>`${v.qty} ${v.card.name}`).join('\n')||'(empty)';
+  } else if(fmt==='csv'){
+    text='Count,Name,Edition,Set Code,Collector Number,Foil,Price USD\n';
+    text+=entries.map(v=>`${v.qty},"${v.card.name}","${v.card.set_name||''}","${(v.card.set||'').toUpperCase()}","${v.card.collector_number||''}","${v.foil?'foil':''}","${v.card.prices?.usd||''}"`).join('\n');
+  } else if(fmt==='json'){
+    text=JSON.stringify(entries.map(v=>({qty:v.qty,foil:v.foil||false,name:v.card.name,set:v.card.set,setName:v.card.set_name,number:v.card.collector_number,scryfallId:v.card.id,prices:v.card.prices})),null,2);
+  }
+  document.getElementById('exportPre').textContent=text;
+}
+function copyExport(){
+  navigator.clipboard.writeText(document.getElementById('exportPre').textContent);
+  toast('Copied!');
+}
+
+// ══════════════════════════════════════════════════════
+// IMPORT — orchestration helpers
+// ══════════════════════════════════════════════════════
+function openImport(){
+  document.getElementById('importModal').classList.add('open');
+  document.getElementById('importSummary').style.display='none';
+  resetImportLogs();
+}
+function closeImport(){document.getElementById('importModal').classList.remove('open');}
+function resetImportLogs(){['importLog','pasteLog','urlLog'].forEach(id=>{const el=document.getElementById(id);el.style.display='none';el.innerHTML='';});[document.getElementById('fileProgress'),document.getElementById('pasteProgress'),document.getElementById('urlProgress')].forEach(el=>{if(el){el.style.display='none';}});}
+
+function switchImport(tab){
+  document.querySelectorAll('.import-tab').forEach((t,i)=>t.classList.remove('active'));
+  document.querySelectorAll('.import-panel').forEach(p=>p.classList.remove('active'));
+  const tabs=['file','paste','url','formats'];
+  const idx=tabs.indexOf(tab);
+  document.querySelectorAll('.import-tab')[idx].classList.add('active');
+  document.getElementById('imp-'+tab).classList.add('active');
+}
+
+// ── PARSE ENGINES ──────────────────────────────────
+
+function detectAndParseText(text){
+  const lines=text.split('\n').map(l=>l.trim()).filter(l=>l);
+  if(!lines.length) return [];
+  // CSV detection: first line has commas and likely column headers
+  if(lines[0].includes(',') && lines.length>1){
+    return parseCSV(text);
+  }
+  // XML detection (Cockatrice .cod)
+  if(text.trim().startsWith('<')||text.includes('<card ')){
+    return parseCOD(text);
+  }
+  // JSON detection
+  if(text.trim().startsWith('[') || text.trim().startsWith('{')){
+    return parseScryfallJSON(text);
+  }
+  // Plain decklist
+  return parsePlainList(text);
+}
+
+function parsePlainList(text){
+  // Handles: "4 Lightning Bolt", "4 Lightning Bolt (M11)", "4 Lightning Bolt (M11) 141",
+  //          "4x Lightning Bolt", "1 Lightning Bolt [M11] #141 foil"
+  //          MTGO .dek // comments, Sideboard: sections
+  const results=[];
+  let section='main';
+  for(const raw of text.split('\n')){
+    const line=raw.trim();
+    if(!line||line.startsWith('//')||line.startsWith('#')) continue;
+    if(/^(sideboard|sb:|side board)/i.test(line)){section='sideboard';continue;}
+    if(/^(main|mainboard|deck:?)/i.test(line)){section='main';continue;}
+    // Match: optional qty, optional "x", name, optional (set), optional number, optional foil
+    const m=line.match(/^(\d+)[xX]?\s+(.+?)(?:\s+[\(\[]([\w\d]+)[\)\]])?(?:\s+#?(\d+))?(?:\s+(foil))?$/i);
+    if(m){
+      results.push({qty:parseInt(m[1],10)||1,name:m[2].trim(),set:m[3]||null,number:m[4]||null,foil:!!(m[5]),section});
+    } else {
+      // Try name-only line (qty assumed 1)
+      const nm=line.match(/^(.+?)(?:\s+[\(\[]([\w\d]+)[\)\]])?$/);
+      if(nm&&nm[1]&&isNaN(nm[1][0])) results.push({qty:1,name:nm[1].trim(),set:nm[2]||null,foil:false,section:'main'});
+    }
+  }
+  return results;
+}
+
+function parseCSV(text){
+  const lines=text.split('\n').map(l=>l.trim()).filter(l=>l);
+  if(lines.length<2) return [];
+  // Parse header row (handle quoted fields)
+  function parseRow(row){
+    const res=[];let cur='';let inQ=false;
+    for(const ch of row){if(ch==='"'){inQ=!inQ;}else if(ch===','&&!inQ){res.push(cur.trim());cur='';}else cur+=ch;}
+    res.push(cur.trim());return res;
+  }
+  const header=parseRow(lines[0]).map(h=>h.replace(/^"|"$/g,'').toLowerCase());
+  // Detect format by headers
+  const col=name=>{ const idx=header.findIndex(h=>h.includes(name)); return idx>=0?idx:-1; };
+  // Map various CSV schema to canonical fields
+  const qtyIdx=col('count')>=0?col('count'):col('quantity')>=0?col('quantity'):col('qty')>=0?col('qty'):col('amount')>=0?col('amount'):0;
+  const nameIdx=col('name')>=0?col('name'):col('card name')>=0?col('card name'):col('card')>=0?col('card'):1;
+  const setIdx=col('edition')>=0?col('edition'):col('set')>=0?col('set'):col('printing')>=0?col('printing'):col('expansion')>=0?col('expansion'):-1;
+  const foilIdx=col('foil')>=0?col('foil'):col('is foil')>=0?col('is foil'):col('finish')>=0?col('finish'):-1;
+  // Dragonshield: folder,qty,name,...
+  const isDragon=header[0]==='folder name'||header[0]==='folder';
+  const results=[];
+  for(let i=1;i<lines.length;i++){
+    const row=parseRow(lines[i]);
+    if(!row.length||!row[nameIdx]) continue;
+    const name=(row[nameIdx]||'').replace(/^"|"$/g,'').trim();
+    if(!name) continue;
+    let qty=parseInt((row[qtyIdx]||'').replace(/"/g,''),10)||1;
+    const set=setIdx>=0?(row[setIdx]||'').replace(/^"|"$/g,'').trim():null;
+    const foilRaw=foilIdx>=0?(row[foilIdx]||'').toLowerCase():'';
+    const foil=foilRaw.includes('foil')||foilRaw==='true'||foilRaw==='yes'||foilRaw==='1';
+    results.push({qty,name,set,foil,section:'main'});
+  }
+  return results;
+}
+
+function parseCOD(xml){
+  // Cockatrice XML format
+  const results=[];
+  const zoneRe=/<zone[^>]+name="([^"]+)"[^>]*>([\s\S]*?)<\/zone>/gi;
+  const cardRe=/<card[^>]+number="(\d+)"[^>]+name="([^"]+)"/gi;
+  let zm;
+  while((zm=zoneRe.exec(xml))!==null){
+    const section=zm[1].toLowerCase()==='side'?'sideboard':'main';
+    let cm;
+    while((cm=cardRe.exec(zm[2]))!==null){
+      results.push({qty:parseInt(cm[1],10)||1,name:cm[2].trim(),set:null,foil:false,section});
+    }
+  }
+  return results;
+}
+
+function parseScryfallJSON(text){
+  try{
+    const data=JSON.parse(text);
+    const arr=Array.isArray(data)?data:(data.data||[]);
+    return arr.map(c=>({qty:c.qty||c.count||c.quantity||1,name:c.name||'',set:c.set||null,foil:c.foil||false,section:'main',prefetchedCard:c.scryfallId?null:c}));
+  }catch{return [];}
+}
+
+// ── IMPORT RUNNER ──────────────────────────────────
+
+async function runImport(parsed, logId, progressId, fillId, target='collection'){
+  if(!parsed.length){logLine(logId,'warn','No cards detected in input');return 0;}
+  document.getElementById(progressId).style.display='block';
+  document.getElementById(logId).style.display='block';
+  logLine(logId,'ok',`Detected ${parsed.length} line(s). Resolving via Scryfall…`);
+
+  let ok=0,warn=0,err=0;
+  const BATCH=5;
+  for(let i=0;i<parsed.length;i+=BATCH){
+    const batch=parsed.slice(i,i+BATCH);
+    await Promise.all(batch.map(async entry=>{
+      try{
+        const card=entry.prefetchedCard?.name ? entry.prefetchedCard : await sfNamed(entry.name);
+        if(!card){logLine(logId,'err',`✗ Not found: ${entry.name}`);err++;return;}
+        storeCard(card);
+        if(target==='collection'){
+          if(S.coll[card.id]) S.coll[card.id].qty+=entry.qty;
+          else S.coll[card.id]={qty:entry.qty,card,foil:entry.foil,added:Date.now()};
+        } else if(target==='deck'){
+          if(S.deckCards[card.id]) S.deckCards[card.id].qty+=entry.qty;
+          else S.deckCards[card.id]={qty:entry.qty,card,foil:entry.foil};
+        }
+        logLine(logId,'ok',`✓ ${entry.qty}× ${card.name}${entry.foil?' (foil)':''}`);
+        ok++;
+      }catch(e){logLine(logId,'err',`✗ Error: ${entry.name}`);err++;}
+    }));
+    document.getElementById(fillId).style.width=Math.round(((i+BATCH)/parsed.length)*100)+'%';
+    await sleep(120); // gentle rate limiting for Scryfall
+  }
+  document.getElementById(fillId).style.width='100%';
+  if(target==='collection') saveColl();
+  logLine(logId,'ok',`Done — ${ok} added, ${warn} warnings, ${err} not found.`);
+  return ok;
+}
+
+function logLine(id,cls,msg){
+  const el=document.getElementById(id);
+  const span=document.createElement('span');
+  span.className='log-'+cls;
+  span.textContent=msg+'\n';
+  el.appendChild(span);
+  el.scrollTop=el.scrollHeight;
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ── FILE IMPORT ────────────────────────────────────
+
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  const file=e.dataTransfer.files[0];
+  if(file) processFile(file,'importLog','fileProgress','fillBar','collection');
+}
+function handleFileInput(e){
+  const file=e.target.files[0];
+  if(file) processFile(file,'importLog','fileProgress','fillBar','collection');
+}
+async function processFile(file,logId,progressId,fillId,target){
+  document.getElementById(logId).style.display='block';
+  document.getElementById(logId).innerHTML='';
+  logLine(logId,'ok',`Reading "${file.name}" (${(file.size/1024).toFixed(1)} KB)…`);
+  const text=await file.text();
+  const parsed=detectAndParseText(text);
+  const ok=await runImport(parsed,logId,progressId,fillId,target);
+  if(ok>0){
+    const sum=document.getElementById('importSummary');
+    sum.style.display='block';
+    sum.textContent=`✓ Successfully imported ${ok} card entr${ok===1?'y':'ies'} into your ${target}.`;
+    if(target==='collection') renderColl();
+  }
+}
+
+// ── PASTE IMPORT ───────────────────────────────────
+
+async function importPaste(){
+  const text=document.getElementById('pasteArea').value.trim();
+  if(!text){toast('Paste some text first');return;}
+  document.getElementById('pasteLog').innerHTML='';
+  const parsed=detectAndParseText(text);
+  const ok=await runImport(parsed,'pasteLog','pasteProgress','pasteFill','collection');
+  if(ok>0){
+    const sum=document.getElementById('importSummary');
+    sum.style.display='block';
+    sum.textContent=`✓ Imported ${ok} card entr${ok===1?'y':'ies'} into your collection.`;
+    renderColl();
+  }
+}
+
+// ── URL IMPORT (Archidekt) ─────────────────────────
+
+async function importURL(){
+  const url=document.getElementById('urlInput').value.trim();
+  if(!url){toast('Enter a deck URL first');return;}
+  const logId='urlLog',progressId='urlProgress',fillId='urlFill';
+  document.getElementById(logId).style.display='block';
+  document.getElementById(logId).innerHTML='';
+  logLine(logId,'ok','Fetching deck…');
+
+  // Archidekt API
+  const archM=url.match(/archidekt\.com\/decks\/(\d+)/i);
+  const moxM=url.match(/moxfield\.com\/decks\/([\w-]+)/i);
+
+  if(archM){
+    try{
+      const res=await fetch(`https://archidekt.com/api/decks/${archM[1]}/small/`);
+      if(!res.ok) throw new Error('Archidekt API error');
+      const data=await res.json();
+      const parsed=[];
+      (data.cards||[]).forEach(entry=>{
+        const name=entry.card?.oracleCard?.name||entry.card?.name;
+        if(name) parsed.push({qty:entry.quantity||1,name,set:entry.card?.edition?.editioncode||null,foil:entry.modifier==='Foil',section:'main'});
+      });
+      const ok=await runImport(parsed,logId,progressId,fillId,'collection');
+      if(ok>0){const s=document.getElementById('importSummary');s.style.display='block';s.textContent=`✓ Imported ${ok} cards from Archidekt.`; renderColl();}
+    }catch(e){logLine(logId,'err','Could not reach Archidekt API. Try exporting as CSV instead.');}
+  } else if(moxM){
+    logLine(logId,'warn','Moxfield does not expose a public API. Export your deck as CSV from Moxfield and use the file upload tab instead.');
+  } else {
+    logLine(logId,'warn','Unrecognized URL. Currently supporting Archidekt links. For Moxfield, export CSV and upload.');
+  }
+}
+
+// ── DECK IMPORT ────────────────────────────────────
+
+function openDeckImport(){document.getElementById('deckImportModal').classList.add('open');}
+function closeDeckImport(){document.getElementById('deckImportModal').classList.remove('open');}
+
+function handleDeckFile(e){
+  const file=e.target.files[0]; if(!file) return;
+  file.text().then(t=>{document.getElementById('diText').value=t;});
+  if(!document.getElementById('diName').value){document.getElementById('diName').value=file.name.replace(/\.[^.]+$/,'');}
+}
+
+async function importDeck(){
+  const name=document.getElementById('diName').value.trim()||'Imported Deck';
+  const text=document.getElementById('diText').value.trim();
+  if(!text){toast('Paste a decklist first');return;}
+  S.activeDeck=null;
+  S.deckCards={};
+  const parsed=detectAndParseText(text);
+  if(!parsed.length){logLine('diLog','warn','Could not parse any cards');document.getElementById('diLog').style.display='block';return;}
+  const ok=await runImport(parsed,'diLog','diProgress','diFill','deck');
+  if(ok>0){
+    S.decks.push({name,cards:JSON.parse(JSON.stringify(S.deckCards))});
+    saveDecks();
+    closeDeckImport();
+    toast(`Deck "${name}" imported with ${ok} entries`);
+    renderDecks();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// DECKS
+// ══════════════════════════════════════════════════════
+function renderDecks(){
+  const el=document.getElementById('decksList');
+  if(!S.decks.length){el.innerHTML=`<div class="empty"><div class="empty-ico">🃏</div><div class="empty-t">No decks yet</div><div class="empty-s">Create or import a deck to get started</div></div>`;return;}
+  el.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">${S.decks.map((d,i)=>{
+    const tot=Object.values(d.cards||{}).reduce((s,v)=>s+v.qty,0);
+    const val=Object.values(d.cards||{}).reduce((s,v)=>s+v.qty*(+(v.card?.prices?.usd||0)),0);
+    const colors=getDeckColors(d);
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;cursor:pointer;transition:all .15s;" onmouseenter="this.style.borderColor='var(--border2)'" onmouseleave="this.style.borderColor='var(--border)'" onclick="editDeck(${i})">
+      <div style="font-size:.9rem;font-weight:600;margin-bottom:4px;">${escH(d.name||'Unnamed')}</div>
+      <div style="font-size:.75rem;color:var(--text3);margin-bottom:8px;">${tot} cards · <span style="color:var(--gold)">$${val.toFixed(2)}</span></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">${colors.map(c=>`<span class="mana mana-${c}">${c}</span>`).join('')}</div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-sm" onclick="event.stopPropagation();editDeck(${i})">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="event.stopPropagation();if(confirm('Delete deck?')){S.decks.splice(${i},1);saveDecks();renderDecks();}">Delete</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function getDeckColors(deck){
+  const c=new Set();
+  Object.values(deck.cards||{}).forEach(v=>{
+    const mc=v.card?.mana_cost||'';
+    ['W','U','B','R','G'].forEach(x=>{if(mc.includes(x))c.add(x);});
+  });
+  return [...c];
+}
+
+function createDeck(){
+  S.activeDeck=null; S.deckCards={};
+  document.getElementById('deckNameInput').value='New Deck';
+  document.getElementById('decks-home').style.display='none';
+  document.getElementById('deck-builder').style.display='block';
+  setupDeckSearch(); renderDeckSide();
+}
+function editDeck(i){
+  S.activeDeck=i; S.deckCards=JSON.parse(JSON.stringify(S.decks[i].cards||{}));
+  document.getElementById('deckNameInput').value=S.decks[i].name||'';
+  document.getElementById('decks-home').style.display='none';
+  document.getElementById('deck-builder').style.display='block';
+  setupDeckSearch(); renderDeckSide();
+}
+function closeBuilder(){
+  document.getElementById('decks-home').style.display='';
+  document.getElementById('deck-builder').style.display='none';
+  renderDecks();
+}
+function saveDeck(){
+  const name=document.getElementById('deckNameInput').value.trim()||'Unnamed';
+  const deck={name,cards:S.deckCards};
+  if(S.activeDeck!==null) S.decks[S.activeDeck]=deck; else S.decks.push(deck);
+  saveDecks(); closeBuilder(); toast('Deck saved!');
+}
+let dkSrchT;
+function setupDeckSearch(){
+  const inp=document.getElementById('deckSrchIn');
+  inp.value=''; document.getElementById('deckSrchRes').innerHTML='';
+  inp.oninput=()=>{clearTimeout(dkSrchT);dkSrchT=setTimeout(async()=>{
+    if(inp.value.trim().length<2){document.getElementById('deckSrchRes').innerHTML='';return;}
+    showLoad('deckSrchRes');
+    renderCards(await sfSearch(inp.value.trim()),'deckSrchRes','deck');
+  },380);};
+}
+function addToDeckById(id){ const c=getCard(id); if(c) addToDeck(c); }
+function addToDeck(c){
+  if(!c) return;
+  storeCard(c);
+  if(S.deckCards[c.id]) S.deckCards[c.id].qty++; else S.deckCards[c.id]={qty:1,card:c};
+  renderDeckSide(); toast(`${c.name} → deck`);
+}
+function rmDeckCard(id){if(!S.deckCards[id])return;S.deckCards[id].qty--;if(S.deckCards[id].qty<=0)delete S.deckCards[id];renderDeckSide();}
+function renderDeckSide(){
+  const entries=Object.entries(S.deckCards);
+  const tot=entries.reduce((s,[,v])=>s+v.qty,0);
+  document.getElementById('dcCount').textContent=tot+'/60';
+  const groups={Creature:[],Spell:[],Land:[],Other:[]};
+  entries.forEach(([id,v])=>{const t=v.card?.type_line||'';if(t.includes('Creature'))groups.Creature.push([id,v]);else if(t.includes('Land'))groups.Land.push([id,v]);else if(['Instant','Sorcery','Enchantment','Artifact','Planeswalker'].some(x=>t.includes(x)))groups.Spell.push([id,v]);else groups.Other.push([id,v]);});
+  let html='';
+  ['Creature','Spell','Land','Other'].forEach(g=>{
+    if(!groups[g].length)return;
+    const cnt=groups[g].reduce((s,[,v])=>s+v.qty,0);
+    html+=`<div style="padding:6px 0 2px;"><div class="deck-sec-t">${g}s (${cnt})</div>`;
+    groups[g].sort((a,b)=>(a[1].card?.cmc||0)-(b[1].card?.cmc||0)).forEach(([id,v])=>{
+      const p=v.card?.prices?.usd?`$${(+(v.card.prices.usd)*v.qty).toFixed(2)}`:'';
+      html+=`<div class="deck-row" onclick="rmDeckCard('${id}')" title="Click to remove"><span class="dr-qty">${v.qty}</span><span class="dr-name">${escH(v.card?.name||'')}</span>${p?`<span class="dr-price">${p}</span>`:''}</div>`;
+    });
+    html+=`</div>`;
+  });
+  if(!html)html=`<div style="padding:1rem 1.1rem;font-size:.78rem;color:var(--text3)">Search cards above and click "+ Deck"</div>`;
+  document.getElementById('deckContents').innerHTML=html;
+  // Curve
+  const curve=[0,0,0,0,0,0,0];
+  entries.forEach(([,v])=>{if((v.card?.type_line||'').includes('Land'))return;curve[Math.min(6,Math.floor(v.card?.cmc||0))]+=v.qty;});
+  const mx=Math.max(...curve,1);
+  document.getElementById('manaCurve').innerHTML=curve.map(n=>`<div class="cbar" style="height:${Math.max(3,(n/mx*46))}px"><span>${n||''}</span></div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// TRADES
+// ══════════════════════════════════════════════════════
+let trdT={give:null,get:null};
+['give','get'].forEach(side=>{
+  const inp=document.getElementById(side==='give'?'tradeGiveIn':'tradeGetIn');
+  inp.addEventListener('input',()=>{
+    clearTimeout(trdT[side]);
+    trdT[side]=setTimeout(async()=>{
+      if(inp.value.trim().length<2)return;
+      const cards=await sfSearch(inp.value.trim());
+      if(cards[0]){storeCard(cards[0]);addTrade(cards[0],side);inp.value='';}
+    },600);
+  });
+});
+function addTradeById(id,side){ const c=getCard(id); if(c){ addTrade(c,side); showPage('trades'); } }
+function addTrade(c,side){
+  if(!c) return;
+  storeCard(c);
+  const arr=side==='give'?S.tradeGive:S.tradeGet;
+  const ex=arr.find(e=>e.id===c.id);
+  if(ex) ex.qty++; else arr.push({id:c.id,qty:1,card:c});
+  renderTrade();
+}
+function rmTrade(side,i){(side==='give'?S.tradeGive:S.tradeGet).splice(i,1);renderTrade();}
+function renderTrade(){
+  ['give','get'].forEach(side=>{
+    const arr=side==='give'?S.tradeGive:S.tradeGet;
+    const el=document.getElementById('trade'+(side==='give'?'Give':'Get')+'List');
+    let tot=0;
+    el.innerHTML=arr.length?arr.map((e,i)=>{
+      const p=+(e.card?.prices?.usd||0)*e.qty;tot+=p;
+      return `<div style="display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--border);font-size:.78rem;">
+        <span style="color:var(--accent);font-weight:700;min-width:16px">${e.qty}</span>
+        <span style="flex:1">${escH(e.card?.name||'')}</span>
+        <span style="color:var(--gold)">${p?'$'+p.toFixed(2):'—'}</span>
+        <button onclick="rmTrade('${side}',${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:.9rem;line-height:1;">×</button>
+      </div>`;
+    }).join(''):`<div style="font-size:.76rem;color:var(--text3);padding:.75rem 0">Type a card name above…</div>`;
+    document.getElementById(side==='give'?'tg-total':'tget-total').textContent='$'+tot.toFixed(2);
+  });
+  const gv=S.tradeGive.reduce((s,e)=>s+parseFloat(e.card?.prices?.usd||0)*e.qty,0);
+  const gt=S.tradeGet.reduce((s,e)=>s+parseFloat(e.card?.prices?.usd||0)*e.qty,0);
+  const el=document.getElementById('tradeResult');
+  if(!S.tradeGive.length&&!S.tradeGet.length){el.style.display='none';return;}
+  el.style.display='block';
+  const diff=gt-gv;
+  if(Math.abs(diff)<0.50){el.className='trade-result tr-even';el.textContent='✓ Fair trade — values are equal';}
+  else if(diff>0){el.className='trade-result tr-up';el.textContent=`You gain $${diff.toFixed(2)} in value`;}
+  else{el.className='trade-result tr-down';el.textContent=`You lose $${Math.abs(diff).toFixed(2)} in value`;}
+}
+
+// ══════════════════════════════════════════════════════
+// NEWS (static placeholder)
+// ══════════════════════════════════════════════════════
+const newsData=[
+  {src:'Wizards of the Coast',t:'Final Fantasy crossover set — full card list revealed',color:'#f59e0b'},
+  {src:'MTGGoldfish',t:'Budget Commander: 5 powerhouse decks for under $30',color:'#22c55e'},
+  {src:'StarCityGames',t:'Pro Tour results: Aetherdrift dominated by aggressive strategies',color:'#60a5fa'},
+  {src:'Channel Fireball',t:'Standard rotation guide: what to keep, what to sell',color:'#ef4444'},
+  {src:'EDHREC',t:'Top 100 Commander cards updated — three new staples enter',color:'#a855f7'},
+  {src:'Tolarian Academy',t:"The best Commander precons of 2025 — buyer's guide",color:'#2dd4bf'},
+  {src:'Moxfield',t:'Deck tech: 5-colour goodstuff in Modern post-banlist',color:'#f97316'},
+  {src:'Archidekt',t:'Collection tracking tips: get the most from your vault',color:'#ec4899'},
+];
+function renderNews(){
+  document.getElementById('newsGrid').innerHTML=newsData.map(n=>`<div class="news-card">
+    <div class="news-thumb" style="background:${n.color}18">
+      <svg width="38" height="38" viewBox="0 0 38 38" fill="none"><path d="M19 3L33 12V26L19 35L5 26V12Z" fill="${n.color}" opacity=".3"/><path d="M19 3L33 12V26L19 35L5 26V12Z" stroke="${n.color}" stroke-width="1.5"/><circle cx="19" cy="19" r="4" fill="${n.color}"/></svg>
+    </div>
+    <div class="news-body"><div class="ns">${escH(n.src)}</div><div class="nt">${escH(n.t)}</div><div class="nd">2025</div></div>
+  </div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// CARD SCANNER
+// ══════════════════════════════════════════════════════
+const scanner = {
+  stream: null,
+  scanning: false,
+  sessionAdded: 0,
+  lastResult: null,
+  tesseractReady: false,
+  worker: null,
+  autoScanInterval: null,
+};
+
+// Load Tesseract lazily
+function loadTesseract(){
+  return new Promise((resolve,reject)=>{
+    if(window.Tesseract){resolve();return;}
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload=()=>resolve();
+    s.onerror=()=>reject(new Error('Tesseract load failed'));
+    document.head.appendChild(s);
+  });
+}
+
+async function openScanner(){
+  const overlay=document.getElementById('scanOverlay');
+  overlay.classList.add('open');
+  document.body.style.overflow='hidden';
+  scanner.sessionAdded=0;
+  setScanStatus('Starting camera…','');
+  clearScanResult();
+
+  // Try to init Tesseract in background
+  loadTesseract().then(async()=>{
+    if(!scanner.worker){
+      try{
+        scanner.worker=await Tesseract.createWorker('eng');
+        scanner.tesseractReady=true;
+      }catch(e){ scanner.tesseractReady=false; }
+    }
+  }).catch(()=>{scanner.tesseractReady=false;});
+
+  // Start camera
+  try{
+    const constraints={
+      video:{
+        facingMode:{ideal:'environment'},
+        width:{ideal:1280},
+        height:{ideal:720},
+      }
+    };
+    scanner.stream=await navigator.mediaDevices.getUserMedia(constraints);
+    const video=document.getElementById('scanVideo');
+    video.srcObject=scanner.stream;
+    await video.play();
+    setScanStatus('Camera ready — tap Capture to scan a card','');
+    startAutoScan();
+  }catch(err){
+    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError'){
+      setScanStatus('Camera permission denied — use the Photo button instead','err');
+    } else if(err.name==='NotFoundError'){
+      setScanStatus('No camera found — use the Photo button to upload an image','err');
+    } else {
+      setScanStatus('Camera unavailable — use the Photo button instead','err');
+    }
+    // Hide capture btn, keep photo btn
+    document.getElementById('scanCaptureBtn').style.display='none';
+  }
+}
+
+function closeScanner(){
+  stopAutoScan();
+  if(scanner.stream){
+    scanner.stream.getTracks().forEach(t=>t.stop());
+    scanner.stream=null;
+  }
+  document.getElementById('scanVideo').srcObject=null;
+  document.getElementById('scanOverlay').classList.remove('open');
+  document.body.style.overflow='';
+  document.getElementById('scanCaptureBtn').style.display='';
+  clearScanResult();
+  if(scanner.sessionAdded>0){
+    toast(`Scanned ${scanner.sessionAdded} card${scanner.sessionAdded!==1?'s':''} added to collection`);
+    renderColl();
+  }
+}
+
+function startAutoScan(){
+  stopAutoScan();
+  // Auto-scan every 2.5s if tesseract is ready
+  scanner.autoScanInterval=setInterval(()=>{
+    if(scanner.tesseractReady&&!scanner.scanning&&scanner.stream){
+      captureFrame(true); // silent auto mode
+    }
+  },2500);
+}
+
+function stopAutoScan(){
+  if(scanner.autoScanInterval){clearInterval(scanner.autoScanInterval);scanner.autoScanInterval=null;}
+}
+
+async function captureFrame(silent=false){
+  if(scanner.scanning) return;
+  const video=document.getElementById('scanVideo');
+  const canvas=document.getElementById('scanCanvas');
+  if(!video.videoWidth) return;
+
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,0,0);
+
+  await processCardImage(canvas, silent);
+}
+
+async function handlePhotoCapture(e){
+  const file=e.target.files[0]; if(!file) return;
+  setScanStatus('Reading image…','scanning');
+  clearScanResult();
+
+  const img=new Image();
+  img.onload=async()=>{
+    const canvas=document.getElementById('scanCanvas');
+    canvas.width=img.naturalWidth;
+    canvas.height=img.naturalHeight;
+    canvas.getContext('2d').drawImage(img,0,0);
+    await processCardImage(canvas, false);
+  };
+  img.src=URL.createObjectURL(file);
+  e.target.value=''; // allow same file again
+}
+
+async function processCardImage(canvas, silent){
+  scanner.scanning=true;
+  if(!silent) setScanStatus('Recognising card name…','scanning');
+
+  // Crop the top ~13% of the card (title band) from the centre 70% of width
+  // The guide frame occupies ~78% of viewport width; we work on full canvas but crop similarly
+  const cw=canvas.width, ch=canvas.height;
+  // If the frame is centred in a 78%-wide box, figure out the card region
+  // We'll crop a wide horizontal strip from the top third to catch the name
+  const cropX=Math.floor(cw*0.05);
+  const cropY=Math.floor(ch*0.05);
+  const cropW=Math.floor(cw*0.90);
+  const cropH=Math.floor(ch*0.20); // top 20% of image
+
+  const cropCanvas=document.createElement('canvas');
+  cropCanvas.width=cropW; cropCanvas.height=cropH;
+  const cropCtx=cropCanvas.getContext('2d');
+
+  // Pre-process: high contrast greyscale for better OCR
+  cropCtx.filter='grayscale(1) contrast(2) brightness(1.1)';
+  cropCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+  let cardName=null;
+
+  if(scanner.tesseractReady && scanner.worker){
+    try{
+      const {data}=await scanner.worker.recognize(cropCanvas);
+      const raw=data.text||'';
+      cardName=extractCardName(raw);
+    }catch(e){ cardName=null; }
+  }
+
+  if(cardName){
+    if(!silent) setScanStatus(`Searching: "${cardName}"…`,'scanning');
+    await lookupAndShow(cardName, silent);
+  } else {
+    if(!silent) setScanStatus('No card name detected — try again or adjust angle','err');
+  }
+  scanner.scanning=false;
+}
+
+function extractCardName(ocrText){
+  // Split into lines, take first meaningful line that looks like a card name
+  const lines=ocrText.split('\n').map(l=>l.trim()).filter(l=>l.length>2&&l.length<50);
+  for(const line of lines){
+    // Filter out garbage lines: must start with a capital letter, mostly alphanumeric
+    if(/^[A-Z][a-zA-Z',\- ]{2,40}$/.test(line)){
+      // Skip obvious non-names
+      if(/^\d+$/.test(line)||/^(www|http)/i.test(line)) continue;
+      // Extra cleanup
+      return line.replace(/[^a-zA-Z0-9',\- ]/g,'').trim();
+    }
+  }
+  // Fallback: return the longest clean-looking line
+  const clean=lines.filter(l=>/[a-zA-Z]{3,}/.test(l));
+  if(clean.length) return clean.sort((a,b)=>b.length-a.length)[0].replace(/[^a-zA-Z0-9',\- ]/g,'').trim();
+  return null;
+}
+
+async function lookupAndShow(name, silent){
+  try{
+    const card=await sfNamed(name);
+    if(card){
+      storeCard(card);
+      scanner.lastResult=card;
+      showScanResult(card);
+      if(!silent) setScanStatus(`Found: ${card.name}`,'found');
+    } else {
+      // Try a broader search
+      const results=await sfSearch(name);
+      if(results&&results[0]){
+        storeCard(results[0]);
+        scanner.lastResult=results[0];
+        showScanResult(results[0]);
+        if(!silent) setScanStatus(`Best match: ${results[0].name}`,'found');
+      } else {
+        if(!silent) setScanStatus(`No match for "${name}" — try again`,'err');
+      }
+    }
+  }catch(e){
+    if(!silent) setScanStatus('Lookup failed — check connection','err');
+  }
+}
+
+function showScanResult(card){
+  const img=card.image_uris?.small||card.card_faces?.[0]?.image_uris?.small||'';
+  const price=card.prices?.usd?`$${(+card.prices.usd).toFixed(2)}`:card.prices?.eur?`€${(+card.prices.eur).toFixed(2)}`:'Price unavailable';
+  document.getElementById('scanResultImg').src=img;
+  document.getElementById('scanResultName').textContent=card.name;
+  document.getElementById('scanResultSet').textContent=(card.set_name||'')+(card.collector_number?` #${card.collector_number}`:'');
+  document.getElementById('scanResultPrice').textContent=price;
+  const res=document.getElementById('scanResult');
+  res.classList.add('show');
+  // Check if already in collection
+  const qty=S.coll[card.id]?.qty||0;
+  document.getElementById('scanResultAdd').textContent=qty?`+ Add (×${qty+1})`:'+ Add';
+}
+
+function clearScanResult(){
+  document.getElementById('scanResult').classList.remove('show');
+  scanner.lastResult=null;
+}
+
+function confirmScanAdd(){
+  const card=scanner.lastResult; if(!card) return;
+  if(S.coll[card.id]) S.coll[card.id].qty++;
+  else S.coll[card.id]={qty:1,card,added:Date.now()};
+  saveColl();
+  scanner.sessionAdded++;
+  const count=S.coll[card.id].qty;
+  setScanStatus(`✓ Added ${card.name} (×${count} in collection)`,'found');
+  document.getElementById('scanResultAdd').textContent=`+ Add (×${count+1})`;
+  const sc=document.getElementById('scanSessionCount');
+  sc.textContent=`${scanner.sessionAdded} added this session`;
+  sc.style.display='block';
+  // Pulse the add button
+  const btn=document.getElementById('scanResultAdd');
+  btn.style.background='var(--green)';
+  setTimeout(()=>{btn.style.background='';},600);
+}
+
+function setScanStatus(msg,cls){
+  const el=document.getElementById('scanStatus');
+  el.textContent=msg;
+  el.className='scan-status'+(cls?' '+cls:'');
+}
+
+function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+let _toastT;
+function toast(msg){
+  let el=document.getElementById('gv-toast');
+  if(!el){el=document.createElement('div');el.id='gv-toast';el.style.cssText='position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);background:#1c1c28;border:1px solid rgba(155,110,243,.4);color:var(--text);padding:8px 18px;border-radius:20px;font-size:.8rem;z-index:9999;transition:opacity .25s;pointer-events:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.5);';document.body.appendChild(el);}
+  el.textContent=msg;el.style.opacity='1';clearTimeout(_toastT);_toastT=setTimeout(()=>{el.style.opacity='0';},2200);
+}
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeModal();closeImport();if(document.getElementById('scanOverlay').classList.contains('open'))closeScanner();}
+  if(e.key==='/'&&document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='TEXTAREA'){e.preventDefault();showPage('search');document.getElementById('searchInput').focus();}
+});
+
+// Initial load
+(async()=>{
+  showLoad('searchResults');
+  renderCards(await sfSearch('format:commander is:reprint cheapest order:edhrec'),'searchResults','search');
+})();
+</script>
+</body>
+</html>
